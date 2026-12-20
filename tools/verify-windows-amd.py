@@ -6,10 +6,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from radeon_sync import pinned
-from windows_kernels import selected, verify_archive
+import windows_native as native
+import windows_kernels as kernels
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -38,55 +41,73 @@ def verify(binary, args):
     print(f"Verified Authenticode signer, digest and timestamp: {binary.name}")
 
 
+NOTICES = ("README.md", "SECURITY.md", "WINDOWS-SOURCES.md", "LICENSE", "check-radeon.ps1",
+           "test-windows-hip.ps1", "espresso.js", "lib/license/blender/license.md",
+           "lib/license/blender/licenses.json", "lib/license/blender/spdx/GPL-3.0-or-later.txt",
+           "lib/license/ufbx-write-LICENSE.txt",
+           *(f"lib/license/iroh-{name}-LICENSE-{kind}.txt"
+             for name in ("blobs", "tickets") for kind in ("MIT", "APACHE")))
+
+
+def metadata(version, signed, read):
+    tag, upstream = pinned(ROOT)
+    check(re.fullmatch(re.escape(tag[1:]) + r"-hiprt\.[1-9][0-9]*", version), "Unexpected release version")
+    check(native.git("merge-base", "HEAD", upstream) == upstream, "Missing pinned upstream ancestry")
+    return {"version": version, "base": upstream,
+            "source": "https://github.com/wink-/baku/tree/" + native.git("rev-parse", "HEAD"),
+            "cargoLock": digest((ROOT / "Cargo.lock").open("rb")),
+            "signerSHA256": PIN if signed else None,
+            "amdKernels": kernels.architectures(kernels.pins()),
+            "nativeManifest": native.sha(read("native.json")),
+            "binaries": {name: native.sha(read(name)) for name in FILES}}
+
+
+def inspect(archive, version, signed):
+    kernels.verify_archive(archive)
+    build = json.loads(archive.read("build.json"))
+    check(build == metadata(version, signed, archive.read), "Release identity, manifest or binary digest mismatch")
+    manifest = json.loads(archive.read("native.json"))
+    dlls = {n[4:] for n in archive.namelist() if n.startswith("bin/") and n.lower().endswith(".dll")}
+    check(dlls == set(native.SIGNED_NATIVE) | manifest["runtime"].keys(), "Unexpected native DLL inventory")
+    native.verify(manifest, lambda name: archive.read("bin/" + name), signed)
+    for entry in NOTICES:
+        check(archive.getinfo(entry).file_size > 0, f"Missing release file {entry}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--version", required=True)
-    p.add_argument("--out", required=True, type=Path, help="new folder for the verified binaries")
+    p.add_argument("--out", type=Path, help="new folder for the verified binaries")
     p.add_argument("--tsa", type=Path, default="/etc/ssl/certs/ca-certificates.crt")
     p.add_argument("--osslsigncode", default="osslsigncode")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--record", choices=("stage", "signed"), help="write local stage metadata only")
+    mode.add_argument("--candidate", action="store_true", help="require unsigned candidate metadata")
     args = p.parse_args()
-    tag, upstream = pinned(ROOT)
-    check(re.fullmatch(re.escape(tag[1:]) + r"-hiprt\.[1-9][0-9]*", args.version), "Unexpected release version")
-    check(subprocess.check_output(["git", "merge-base", "HEAD", upstream], cwd=ROOT, text=True).strip()
-          == upstream, "Missing pinned upstream ancestry")
-    base = f"baku-{args.version}-windows-x64"
-    portable, kit = (args.directory / (base + suffix) for suffix in (".zip", "-kit.zip"))
+    if args.record:
+        read = lambda n: (args.directory / n).read_bytes()
+        data = metadata(args.version, args.record == "signed", read)
+        (args.directory / "build.json").write_bytes(native.canonical(data) + b"\n")
+        return
+    portable = args.directory / f"baku-{args.version}-windows-x64.zip"
+    check(set(args.directory.iterdir()) == {portable, args.directory / "SHA256SUMS"},
+          "Expected just the Windows portable ZIP and SHA256SUMS")
     sums = (args.directory / "SHA256SUMS").read_text(encoding="ascii").splitlines()
-    hashes = {path.name: digest(path.open("rb")) for path in (portable, kit)}
-    check(sorted(sums) == sorted(f"{sha}  {name}" for name, sha in hashes.items()), "Asset digest mismatch")
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    args.out.mkdir(parents=True, exist_ok=False)
-    with zipfile.ZipFile(kit) as outer, zipfile.ZipFile(portable) as engine:
-        for archive in (outer, engine):
-            seen = set()
-            for item in archive.infolist():
-                key = item.filename.replace("\\", "/").casefold()
-                check(not key.startswith("/") and ":" not in key and ".." not in key.split("/")
-                      and key not in seen and (item.external_attr >> 28) != 10, "Unexpected ZIP entry")
-                seen.add(key)
-        manifest = json.loads(outer.read("hiprt.json"))
-        build = json.loads(engine.read("build.json"))
-        check(manifest["commit"] == head and build["source"] == "https://github.com/wink-/baku/tree/" + head,
-              "Source commit mismatch")
-        check(build["base"] == upstream, "Upstream commit mismatch")
-        check(build["version"] == args.version and build["cargoLock"] == digest((ROOT / "Cargo.lock").open("rb")),
-              "Version or lockfile mismatch")
-        check(build["signerSHA256"] == manifest["signerSHA256"] == PIN, "Unexpected certificate pin")
-        check(digest(outer.open("baku-hiprt.zip")) == manifest["archive"] == hashes[portable.name],
-              "Kit engine mismatch")
-        check(digest(outer.open("baku.bundle")) == manifest["bundle"], "Source bundle mismatch")
-        check(digest(outer.open("hiprt-launcher.exe")) == manifest["launcher"], "Launcher mismatch")
-        verify_archive(engine, "full")
-        arches = sorted(name.split(".")[0][7:] for name in selected("radeon") if name.startswith("kernel_gfx"))
-        check(sorted(build["amdKernels"]) == arches, "Incorrect AMD kernel manifest")
-        for entry in (*FILES, "hiprt-launcher.exe"):
-            source = outer if entry == "hiprt-launcher.exe" else engine
+    check(sums == [f"{digest(portable.open('rb'))}  {portable.name}"], "Asset digest mismatch")
+    with zipfile.ZipFile(portable) as engine:
+        inspect(engine, args.version, not args.candidate)
+        if args.candidate:
+            print(f"Verified unsigned local candidate {args.version}")
+            return
+        check(args.out, "Supply --out for signature verification")
+        args.out.mkdir(parents=True, exist_ok=False)
+        for entry in FILES:
             path = args.out / Path(entry).name
-            with source.open(entry) as src, path.open("xb") as dest:
+            with engine.open(entry) as src, path.open("xb") as dest:
                 shutil.copyfileobj(src, dest)
             verify(path, args)
-    print(f"Verified release {args.version} at {head}")
+    print(f"Verified signed release {args.version} at {native.git('rev-parse', 'HEAD')}")
 
 
 if __name__ == "__main__":

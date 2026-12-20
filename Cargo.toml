@@ -106,52 +106,6 @@ codegen-units = 1
 [profile.release.package.ba-commands]
 codegen-units = 1
 
-# Optional Windows portable builds. Keep the authoring, export and imaging paths fast.
-[profile.compact]
-inherits = "release"
-opt-level = "s"
-lto = "thin"
-codegen-units = 1
-
-[profile.compact.package.ba-commands]
-opt-level = 3
-
-[profile.compact.package.psychoscript]
-opt-level = 3
-
-[profile.compact.package.psychoscript-std]
-opt-level = 3
-
-[profile.compact.package.oxc_parser]
-opt-level = 3
-
-[profile.compact.package.gltf]
-opt-level = 3
-
-[profile.compact.package.gltf-json]
-opt-level = 3
-
-[profile.compact.package.serde_json]
-opt-level = 3
-
-[profile.compact.package.image]
-opt-level = 3
-
-[profile.compact.package.png]
-opt-level = 3
-
-[profile.compact.package.miniz_oxide]
-opt-level = 3
-
-[profile.compact.package.zune-jpeg]
-opt-level = 3
-
-[profile.compact.package.sha2]
-opt-level = 3
-
-[profile.compact.package.blake3]
-opt-level = 3
-
 # iroh-blobs with the stale-complete-entry repair fix: see third_party/iroh-blobs-0.105.0/README.baku.md.
 [patch.crates-io]
 iroh-blobs = { path = "third_party/iroh-blobs-0.105.0" }

@@ -1,7 +1,7 @@
 name: Windows AMD checks
 on:
   push:
-    branches: [codex/windows-amd, codex/windows-release-hardening, codex/radeon-maintenance, 'codex/upstream-*']
+    branches: [codex/windows-amd, codex/windows-release-hardening, codex/radeon-maintenance, codex/radeon-release, 'codex/upstream-*']
   pull_request:
     branches: [codex/windows-amd]
   schedule:
@@ -17,6 +17,23 @@ permissions:
   contents: read
 
 jobs:
+  patches:
+    name: Apply Windows patches to pinned Blender
+    if: github.repository == 'wink-/baku'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
+      - name: Fetch the upstream source archive without running it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v5.3.0-usd26.08 --repo anomalyco/baku-upstream-mirror --pattern blender.tar.zst --dir "$RUNNER_TEMP"
+      - name: Verify the source digest and apply the three overlays in isolation
+        run: python3 -I -B tools/check_windows_patches.py "$RUNNER_TEMP/blender.tar.zst"
+
   windows:
     name: Windows security and tests
     if: github.repository == 'wink-/baku'
@@ -37,8 +54,13 @@ jobs:
         run: |
           $pin = .\tools\radeon-base.ps1
           .\tools\radeon-base.ps1 -Version "$($pin.tag.Substring(1))-hiprt.1"
-      - name: Check maintenance behavior with offline Git fixtures
-        run: python -B tools/test_radeon_sync.py
+      - name: Test maintenance, package and native identity checks offline
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B tools/test_radeon_sync.py
+          python -B tools/test_upstream_windows.py
+          python -B tools/test_windows_native.py
+          python -B tools/test_windows_kernels.py
       - name: Select Rust toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal
@@ -46,7 +68,7 @@ jobs:
           rustc --version
       - name: Audit the locked Windows dependency graph
         run: python tools/audit-windows.py
-      - name: Check PowerShell syntax and build launcher with warnings as errors
+      - name: Check PowerShell syntax
         shell: pwsh
         run: |
           Get-ChildItem tools -Filter *.ps1 | ForEach-Object {
@@ -54,8 +76,6 @@ jobs:
             [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
             if ($errors) { throw "$($_.Name) $errors" }
           }
-          . ./tools/msvc.ps1 -LauncherOnly
-          cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe tools/hiprt-launcher.cpp /link /Brepro
       - name: Check the Windows CLI and daemon without linking Blender
         run: cargo check --locked -p ba-cli -p ba-daemon
       - name: Test MCP and protocol handling

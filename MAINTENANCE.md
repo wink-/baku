@@ -7,9 +7,10 @@ Follow [stable Baku releases](https://github.com/anomalyco/baku/releases) until 
 | When | Workflow | What the maintainer sees |
 | --- | --- | --- |
 | Daily at 11:17 UTC | [Track upstream Baku](https://github.com/wink-/baku/actions/workflows/sync-radeon.yml) compares the latest stable tag and SHA with the pin. | Current releases make no changes. A clean new version gets a `codex/upstream-vX.Y.Z` branch and one draft PR. |
+| Mondays at 11:43 UTC | Preview a merge of `dev` in memory and independently inspect the official stable Windows ZIP. | The summary flags conflicts, missing AMD pairs and possible hardware test candidates. The weekly run never proposes changes. |
 | New draft | A separate read-only job calls Windows checks on the exact candidate commit. | Review the comparison and flagged renderer, build and dependency files in the PR. |
-| PRs to the protected branch, matching pushes, Tuesdays at 08:27 UTC and manual runs | [Windows AMD checks](.github/workflows/windows-amd.yml) run offline sync tests, an OSV audit, PowerShell parsing, MSVC launcher compilation, `cargo check` for the CLI and daemon, MCP, protocol and farm ticket tests. | Wait for **Windows security and tests**. Hosted checks do not link Blender or test the GPU. |
-| A Radeon release is published | [Verify published Radeon release](.github/workflows/verify-windows.yml) checks immutable assets, source and upstream commits, version, lockfile, nested archive, kernels, signatures and timestamps. | Inspect the verification run and attestation. It records checks on locally built binaries. |
+| PRs to the protected branch, matching pushes, Tuesdays at 08:27 UTC and manual runs | [Windows AMD checks](.github/workflows/windows-amd.yml) run offline sync tests, an OSV audit, PowerShell parsing, native and kernel fixtures, patch application to pinned Blender, `cargo check` for the CLI and daemon, MCP, protocol and farm ticket tests. | Wait for **Windows security and tests**. Hosted checks do not link Blender or test the GPU. |
+| A Radeon release is published | [Verify published Radeon release](.github/workflows/verify-windows.yml) checks immutable assets, source and upstream commits, version, lockfile, native DLL provenance, kernels, signatures and timestamps. | Inspect the verification run and attestation. It records checks on locally built binaries. |
 
 The daily check follows the latest stable release and may skip intermediate tags. Use **Run workflow** on the protected branch for an immediate check. `preview` compares stable releases without writing. `dev` previews the development branch without moving the pin. `propose` performs the scheduled check now.
 
@@ -18,7 +19,7 @@ gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=pr
 gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=dev
 ```
 
-For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11+. Run `python -I tools/radeon_sync.py` or add `--dev`. The preview fetches objects and uses `git merge-tree` without switching branches. Run `python -B tools/test_radeon_sync.py` for offline tests.
+For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11+. Run `.\tools\radeon.ps1 sync` for a stable preview and official package check or add `-Dev` to preview development only. Include `-BlenderArchive $archive` with `-Dev` to check patches from the proposed merge, as the weekly workflow does. It reads the merged patch files as data. It never runs the merged build scripts. The preview fetches objects and uses `git merge-tree` without switching branches. Run `python -B tools/test_radeon_sync.py` for offline tests.
 
 ## Review each draft
 
@@ -52,30 +53,50 @@ git push -u origin HEAD
 gh pr create --repo wink-/baku --base codex/windows-amd --head "codex/upstream-$tag" --draft --fill
 ```
 
-## Prepare a local candidate
+## Test one portable ZIP
 
-The version is `X.Y.Z-hiprt.N`. Start at revision 1 on a new upstream tag. Increase it for each fork update on the same base. For example, the next revision after `v0.7.5-hiprt.2` on that base is 3.
-
-Use a clean, complete checkout, PowerShell 7.3+, MSVC 2022 x64, Rust 1.99.1, Windows SDK and a reviewed native build in `BAKU_LIB_DIR`. See [the source notes](WINDOWS-SOURCES.md). Choose a new output folder. This step stages an unsigned build.
+Use a clean full checkout on the RX 6600 XT, Rust 1.99.1, Python 3.11+,
+PowerShell 7.3+ and the toolchain in [tools/windows.md](tools/windows.md).
+Set `BAKU_LIB_DIR` to the native install produced by `tools/build-blender.ps1`.
+Use a short fresh output path and an unused revision. For example, with
+the pinned `blender.tar.zst` in `$archive`, run
 
 ```powershell
-git fetch origin --tags
-$env:RUSTUP_TOOLCHAIN = '1.99.1'
-$revision = 1  # choose an unused revision
-$pin = .\tools\radeon-base.ps1
-$version = "$($pin.tag.Substring(1))-hiprt.$revision"
-$out = ".\dist\candidate-$version"
-.\tools\prepare-radeon.ps1 -Out $out -Revision $revision
+.\tools\radeon.ps1 test -Revision 3 -Out .\dist\check -BlenderArchive $archive
 ```
 
-Inspect `gpu/candidate.json`, both `hip.png` files and `gpu/hardware/dispatch.log` under the output directory. The gate verifies the CLI, daemon and loaded library, renders a nonblank standard HIP control without RT and requires `BAKU_HIPRT_DISPATCH gfx1032` in a second render on the reference RX 6600 XT. Compare the espresso scene with the last release. Test save, reopen and MCP discovery. To compare performance, use the same driver, scene, dimensions and samples, warm up the renderer and reverse run order. The short GPU probes verify dispatch only.
+`-Offline` uses cached crates and skips OSV during local tests. Passing
+`-BlenderArchive` checks the source digest and applies all three patches
+in a temporary folder. CI repeats this check. Rebuild native components
+if the recipe or inputs change. A missing or stale native manifest blocks
+packaging. Never relabel old libraries.
 
-## Sign and publish manually
+Inspect `report.json`, `zip-gpu/candidate.json`, both rendered images and
+`zip-gpu/hardware/dispatch.log`. Both the stage and extracted ZIP must pass
+CLI and daemon identity, MCP discovery, save and reopen, standard HIP with
+no RT dispatch and a real closest-hit launch on gfx1032. A disposable copy
+tests missing or corrupt kernels and CPU rendering. The short renders test
+functionality. Compare longer espresso runs on the same driver and settings
+with warm caches and reversed order before making performance claims.
 
-1. Confirm CI passed on the protected commit. Rebuild on that commit and inspect GPU evidence. Follow [the packaging steps](WINDOWS-SOURCES.md). Engine signing repeats the tests before accessing the key. The packager tests the signed engine again before creating the ZIP and signing the kit launcher.
-2. Verify both ZIPs using `python tools/verify-windows-amd.py .\dist\release --version $version --out .\dist\verified --osslsigncode <path-to-osslsigncode> --tsa <path-to-CA-bundle>` with a fresh output directory, osslsigncode 2.16 and trusted timestamp roots. Check license notices, offline Git bundle, a clean install and repeat install in a disposable profile. Run `check-radeon.ps1` from both packages. Keep the previous installation available.
-3. Prepare notes with both commit IDs, changes, tested hardware, limitations and the [self-signed publisher warning](SECURITY.md). Create an annotated tag on the tested commit. Push only that tag, create a draft release and upload the portable ZIP, installer kit ZIP and `SHA256SUMS`. Compare all three GitHub sizes and SHA-256 digests with local files. Confirm immutable releases are enabled.
-4. Publish the reviewed draft. Run `gh release verify "v$version" -R wink-/baku` and `gh release verify-asset "v$version" <file> -R wink-/baku` for each asset. Check public download links and the verification workflow. Investigate failures before recommending the build. Retry transient failures on the same tag. For bad bytes, direct users to the previous verified release and ship a corrected higher revision. Never retag a published build.
+## Sign locally after review
+
+Confirm CI passed on the protected commit. Review changes and test a fresh
+native build before using the project key. With osslsigncode 2.16 on PATH
+and trusted timestamp roots in `$caBundle`, use a new directory.
+
+```powershell
+.\tools\radeon.ps1 release -Revision 3 -Out .\dist\signed -BlenderArchive $archive -Tsa $caBundle
+```
+
+The release command repeats the tests, requires OSV and patch checks, signs
+six project binaries locally and verifies their signatures, timestamps and
+native identity. It also tests the extracted signed ZIP. No local command
+tags, pushes, uploads or publishes.
+
+1. Inspect the notices, source links, `native.json` and `build.json`. Check a fresh extraction on a clean machine. Run `check-radeon.ps1`.
+2. For a separately approved release, tag the exact tested commit and prepare a draft containing only the ZIP and `SHA256SUMS` from `assets`. Include hardware evidence, limitations, commit IDs and the [self-signed publisher warning](SECURITY.md). Compare both asset sizes and hashes and confirm immutability.
+3. After publication, use `gh release verify` and `gh release verify-asset` on both files. Review the verification workflow. For bad bytes, point users to the previous verified release and ship a higher revision. Never retag a published build.
 
 ### Permissions and keys
 

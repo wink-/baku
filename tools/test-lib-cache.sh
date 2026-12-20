@@ -31,7 +31,7 @@ for input in patches/blender-5.3-ba-lib.patch tools/build-blender.sh tools/build
   mv original "$input"
 done
 windows=$(key windows-x64)
-for input in tools/windows-kernels.h tools/windows-kernels.json tools/windows_kernels.py; do
+for input in tools/windows-kernels.h tools/windows-kernels.json tools/windows_kernels.py tools/windows_native.py; do
   cp "$input" original
   printf x >> "$input"
   [ "$(key windows-x64)" != "$windows" ] || { echo "Windows key ignores $input"; exit 1; }

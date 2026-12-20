@@ -8,6 +8,8 @@ patches/*.patch text eol=lf whitespace=-blank-at-eol
 # Windows build.json and Linux release verification hash the exact same lockfile.
 /Cargo.lock text eol=lf
 /tools/radeon-upstream.json text eol=lf
+/tools/windows-kernels.json text eol=lf
+/tools/windows-kernels.h text eol=lf
 
 # Package bytes are pinned in integrity.json on every host.
 extensions/** text eol=lf

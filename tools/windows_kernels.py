@@ -3,18 +3,18 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import zipfile
 
 STOCK = "3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8"
 PINS = Path(__file__).with_name("windows-kernels.json")
 DIRECTORY = "lib/5.3/scripts/addons_core/cycles/lib/"
 PREFIX = "blender-5.3.0-windows-x64/" + DIRECTORY[4:]
-VARIANTS = ("full", "radeon", "gfx1032")
 
 
 def regenerate(stock):
-    if hashlib.sha256(stock.read_bytes()).hexdigest() != STOCK:
+    with stock.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != STOCK:
         raise ValueError("Expected the pinned Blender 5.3.0 Windows x64 ZIP")
     with zipfile.ZipFile(stock) as z:
         rows = {}
@@ -28,20 +28,23 @@ def regenerate(stock):
     PINS.write_text(json.dumps(rows, indent=2) + "\n", encoding="ascii", newline="\n")
 
 
-def selected(variant):
-    if variant not in VARIANTS:
-        raise ValueError("Unknown Windows variant")
+def pins():
     rows = json.loads(PINS.read_text(encoding="ascii"))
-    if variant == "full":
-        return rows
-    arch = "gfx1032." if variant == "gfx1032" else "gfx"
-    return {n: v for n, v in rows.items() if n.startswith(("kernel_" + arch, "kernel_rt_" + arch))}
+    arches = architectures(rows)
+    if len(rows) != 57 or len(arches) != 19 or "gfx1032" not in arches or any(
+            f"kernel_rt_{arch}.hipfb.zst" not in rows for arch in arches):
+        raise ValueError("Unexpected Blender kernel inventory")
+    return rows
 
 
-def verify(names, read, variant):
-    expected = selected(variant)
+def architectures(rows):
+    return sorted(n[7:].split(".")[0] for n in rows if n.startswith("kernel_gfx") and n.endswith(".fatbin.zst"))
+
+
+def verify(names, read):
+    expected = pins()
     if sorted(names) != sorted(expected):
-        raise ValueError(f"Expected exact {variant} kernel set, missing {sorted(expected.keys() - set(names))}, "
+        raise ValueError(f"Expected exact pinned kernel set, missing {sorted(expected.keys() - set(names))}, "
                          f"extra {sorted(set(names) - expected.keys())} or duplicate entries")
     for name, pin in expected.items():
         data = read(name)
@@ -49,7 +52,7 @@ def verify(names, read, variant):
             raise ValueError(f"Kernel verification failed for {name}")
 
 
-def verify_archive(z, variant):
+def verify_archive(z):
     names = []
     seen = set()
     for item in z.infolist():
@@ -63,31 +66,14 @@ def verify_archive(z, variant):
             if not path.startswith(DIRECTORY):
                 raise ValueError(f"Unexpected kernel path: {path}")
             names.append(path[len(DIRECTORY):])
-    verify(names, lambda n: z.read(DIRECTORY + n), variant)
+    verify(names, lambda n: z.read(DIRECTORY + n))
 
 
-def verify_library(library):
-    # Detect a stale native build even when its public shim ABI is unchanged.
-    image = library.read_bytes()
-    if (b"Missing or corrupt Cycles kernel:" not in image
-            or any(p["sha256"].encode("ascii") not in image for p in selected("full").values())):
-        raise ValueError("Rebuild baku.dll with the current Windows kernel guard")
-
-
-def stage_data(source, destination, variant):
-    """Copy into a new stage. Never prune files in the input install."""
-    omit = {"datafiles/locale", "datafiles/icons", "datafiles/studiolights/world",
-            "scripts/addons_core/cycles/source"}
-    kernels = "scripts/addons_core/cycles/lib"
-    keep = selected(variant)
-
-    def skip(directory, names):
-        parent = Path(directory).relative_to(source)
-        if parent.as_posix() == kernels:
-            return set(names) - keep.keys()
-        return [n for n in names if (parent / n).as_posix() in omit]
-
-    shutil.copytree(source, destination, ignore=None if variant == "full" else skip)
+def verify_directory(directory):
+    files = list(directory.iterdir())
+    if any(not f.is_file() or f.is_symlink() for f in files):
+        raise ValueError("Expected regular kernel files")
+    verify([f.name for f in files], lambda n: (directory / n).read_bytes())
 
 
 def main():
@@ -95,30 +81,20 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     for op in ("regenerate", "header", "check", "archive"):
         group.add_argument("--" + op, type=Path)
-    group.add_argument("--stage-data", nargs=2, type=Path, metavar=("SOURCE", "DESTINATION"))
-    parser.add_argument("--library", type=Path)
-    parser.add_argument("--variant", choices=VARIANTS, default="full")
     args = parser.parse_args()
-    if args.library:
-        verify_library(args.library)
-    if args.stage_data:
-        stage_data(*args.stage_data, args.variant)
-    elif args.regenerate:
+    if args.regenerate:
         regenerate(args.regenerate)
     elif args.header:
         # The runtime trusts compiled pins, never a manifest beside the binaries.
-        rows = [f'  {{"{n}", {p["bytes"]}, "{p["sha256"]}"}},\n' for n, p in selected("full").items()]
+        rows = [f'  {{"{n}", {p["bytes"]}, "{p["sha256"]}"}},\n' for n, p in pins().items()]
         data = "".join(rows).encode("ascii")
         if not args.header.exists() or args.header.read_bytes() != data:
             args.header.write_bytes(data)
     elif args.archive:
         with zipfile.ZipFile(args.archive) as z:
-            verify_archive(z, args.variant)
+            verify_archive(z)
     else:
-        files = list(args.check.iterdir())
-        if any(not f.is_file() or f.is_symlink() for f in files):
-            raise ValueError("Expected regular kernel files")
-        verify([f.name for f in files], lambda n: (args.check / n).read_bytes(), args.variant)
+        verify_directory(args.check)
 
 
 if __name__ == "__main__":

@@ -372,6 +372,9 @@ $configure = @(
     '-DWITH_WINDOWS_BUNDLE_CRT=OFF', '-DWITH_WINDOWS_RELEASE_PDB=OFF'
 ) + $cache
 Invoke-Checked cmake $configure
+# Keep ba_lib_patch() ABI-compatible and bind the extra Windows inputs separately.
+Invoke-Checked python @('-I', '-B', "$PSScriptRoot/windows_native.py", 'configure',
+    "$src/intern/cycles/device/baku_native_id.inc", '--build', $build)
 if ($ConfigureOnly) { return }
 Invoke-Checked ninja @('-C', $build, '-j', $Jobs, 'install')
 
@@ -461,4 +464,5 @@ if ($diff) { throw "DLL/header ABI mismatch: $($diff | Out-String)" }
 
 # The package must carry no CPython: interpreter DLL, boost::python export, or Python source file.
 Test-NoPythonInstall $prefix
+Invoke-Checked python @('-I', '-B', "$PSScriptRoot/windows_native.py", 'seal', $prefix, '--build', $build)
 Write-Host "Installed $prefix\baku.dll ($($expected.Count) ba_* exports); patch $hash"

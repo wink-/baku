@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 FORK = "wink-/baku"
 UPSTREAM = "anomalyco/baku"
@@ -54,7 +55,7 @@ def report(markdown):
             print(markdown, file=f)
 
 
-def plan(tag, sha, dev=False):
+def plan(tag, sha, dev=False, archive=None):
     old_tag, old = pinned()
     require(re.fullmatch("[a-f0-9]{40}", sha), "Expected a full commit")
     head = git("rev-parse", "HEAD")
@@ -80,7 +81,7 @@ def plan(tag, sha, dev=False):
         if len(review) > len(paths):
             summary += "\n- See the full comparison for remaining files."
     report(summary)
-    require(not any(p.startswith(".github/workflows/") or p == PIN for p in files),
+    require(dev or not any(p.startswith(".github/workflows/") or p == PIN for p in files),
             "Workflow or pin changes need manual integration. See MAINTENANCE.md.")
     merge = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", head, sha],
                            capture_output=True, encoding="utf-8")
@@ -88,9 +89,14 @@ def plan(tag, sha, dev=False):
         print(merge.stdout[:6000], merge.stderr[:1000])
         raise SystemExit("Merge conflict or history error. See MAINTENANCE.md.")
     tree = merge.stdout.splitlines()[0]
-    require(git("diff", "--name-only", head, tree, "--", ".github/workflows", PIN) == "",
+    require(dev or git("diff", "--name-only", head, tree, "--", ".github/workflows", PIN) == "",
             "Candidate modifies protected workflow or pin paths.")
     if dev:
+        if archive:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from check_windows_patches import check
+            check(archive, tree)
+            report("All Windows patches apply to pinned Blender with the proposed development merge.")
         report("Development preview merged in memory. No branch or release was created.")
         return None
     # Use a disposable index. Never check out or run upstream code with write permissions.
@@ -131,7 +137,7 @@ def propose(tag, sha, head, tree, summary):
             "- [ ] Review upstream and Windows patches, signing scripts and dependency changes.\n"
             "- [ ] Approve the PR checks if prompted. Confirm Windows security and tests pass.\n"
             "- [ ] After review, stage `" + tag + "-hiprt.1` with "
-            "`.\\tools\\prepare-radeon.ps1 -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
+            "`.\\tools\\radeon.ps1 test -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
             "and compare HIP and HIP RT on the RX 6600 XT.\n"
             "- [ ] Follow [the release checklist](https://github.com/wink-/baku/blob/codex/windows-amd/MAINTENANCE.md) "
             "and repeat the GPU checks on the exact release commit before signing.")
@@ -147,7 +153,9 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--propose", action="store_true")
     mode.add_argument("--dev", action="store_true")
+    parser.add_argument("--blender-archive", type=Path, help="Also test the merged dev patch stack")
     args = parser.parse_args()
+    require(not args.blender_archive or args.dev, "Use --blender-archive with --dev")
     require(not git("status", "--porcelain", "--untracked-files=no"), "Use a clean checkout")
     if args.dev:
         tag, ref = "dev", "refs/heads/dev"
@@ -159,7 +167,7 @@ def main():
         ref = f"refs/tags/{tag}"
     sha = api(f"repos/{UPSTREAM}/commits/{ref}")["sha"]
     git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{UPSTREAM}.git", ref)
-    result = plan(tag, sha, args.dev)
+    result = plan(tag, sha, args.dev, args.blender_archive)
     if result and args.propose:
         propose(tag, sha, *result)
     elif result and os.getenv("GITHUB_OUTPUT"):

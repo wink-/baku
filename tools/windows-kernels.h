@@ -5,6 +5,12 @@
 #include "util/path.h"
 #include "util/windows.h"
 #include <bcrypt.h>
+#include "baku_native_id.inc"
+
+// Keep the identity in the linked image, independent of the public shim ABI.
+#pragma section(".bakuid", read)
+extern "C" __declspec(allocate(".bakuid")) const char baku_native_id[] = BAKU_NATIVE_ID;
+#pragma comment(linker, "/include:baku_native_id")
 
 #pragma comment(lib, "bcrypt.lib")
 

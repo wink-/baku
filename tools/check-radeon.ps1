@@ -4,13 +4,9 @@
 param([string]$Ba, [string]$OutDir = (Join-Path ([IO.Path]::GetTempPath()) ('ba-' + [guid]::NewGuid().ToString('N').Substring(0,8))))
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-if (!$Ba) {
-    $Ba = if (Test-Path -LiteralPath "$PSScriptRoot/bin/ba.exe") { "$PSScriptRoot/bin/ba.exe" }
-          else { "$HOME/.local/bin/ba.exe" }
-}
+if (!$Ba) { $Ba = "$PSScriptRoot/bin/ba.exe" }
 $exe = (Resolve-Path -LiteralPath $Ba).Path
 $engine = Split-Path (Split-Path $exe -Parent) -Parent
-if ($exe -eq (Join-Path $HOME '.local\bin\ba.exe')) { $engine = "$env:LOCALAPPDATA/Programs/Baku-HIPRT" }
 $build = Get-Content -LiteralPath "$engine/build.json" -Raw | ConvertFrom-Json
 $kernelDir = "$engine/lib/5.3/scripts/addons_core/cycles/lib"
 $missing = @($build.amdKernels | Where-Object {

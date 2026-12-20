@@ -20,13 +20,12 @@ Copy-Item -LiteralPath $source -Destination $copy -Recurse
 $kernels = "$copy\lib\5.3\scripts\addons_core\cycles\lib"
 $standard = 'kernel_gfx1032.fatbin.zst'
 $rt = 'kernel_rt_gfx1032.hipfb.zst'
-$variant = (Get-Content -Raw -LiteralPath "$copy\build.json" | ConvertFrom-Json).variant
 $checker = "$PSScriptRoot/windows_kernels.py"
-& python -I $checker --check $kernels --variant $variant --library "$copy/bin/baku.dll"
+& python -I $checker --check $kernels
 $ba = "$copy\bin\ba.exe"
 function Test-Refusal([string]$Leaf) {
     $PSNativeCommandUseErrorActionPreference = $false
-    $finding = & python -I $checker --check $kernels --variant $variant 2>&1 | Out-String
+    $finding = & python -I $checker --check $kernels 2>&1 | Out-String
     if (!$LASTEXITCODE -or !$finding.Contains($Leaf)) { throw "Staging gate missed $Leaf" }
     $id = 'bad-' + [guid]::NewGuid().ToString('N').Substring(0,8)
     $env:BAKU_HIPRT = if ($Leaf -eq $rt) { '1' } else { '0' }

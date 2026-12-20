@@ -1,10 +1,9 @@
 #requires -Version 7.3
 # Sign only the release outputs built by this fork. No trust-store changes.
-[CmdletBinding(DefaultParameterSetName='Engine')]
+[CmdletBinding()]
 param(
-    [Parameter(Mandatory,ParameterSetName='Engine')][string]$Stage,
-    [Parameter(Mandatory,ParameterSetName='Launcher')][string]$Launcher,
-    [Parameter(ParameterSetName='Engine')][string]$Version = $env:RELEASE_VERSION,
+    [Parameter(Mandatory)][string]$Stage,
+    [string]$Version = $env:RELEASE_VERSION,
     [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -12,10 +11,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 $pin = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim()
 if ($pin -notmatch '^[0-9a-f]{64}$') { throw 'Missing signer fingerprint.' }
 if (!$CheckOnly) {
-    if ($Stage) {
-        if (!$Version) { throw 'Provide -Version or set RELEASE_VERSION before signing.' }
-        & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $Stage -Version $Version
-    }
+    if (!$Version) { throw 'Provide -Version or set RELEASE_VERSION before signing.' }
+    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $Stage -Version $Version
     $certs = @(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object {
         $_.HasPrivateKey -and $_.GetCertHashString('SHA256') -eq $pin -and
         $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date)
@@ -25,13 +22,8 @@ if (!$CheckOnly) {
     $tool = Get-ChildItem "$sdk\*\x64\signtool.exe" -File | Sort-Object FullName -Descending | Select-Object -First 1
     if (!$tool) { throw 'Install the Windows SDK signing tools.' }
 }
-if ($Launcher) {
-    if ((Split-Path $Launcher -Leaf) -ne 'hiprt-launcher.exe') { throw 'Expected the kit launcher.' }
-    $paths = @($Launcher)
-} else {
-    $paths = @('bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/usd_ms.dll',
-               'bin/bf_intern_ktx_bridge.dll','lib/edit/ba_media.dll') | ForEach-Object { Join-Path $Stage $_ }
-}
+$paths = @('bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/usd_ms.dll',
+           'bin/bf_intern_ktx_bridge.dll','lib/edit/ba_media.dll') | ForEach-Object { Join-Path $Stage $_ }
 foreach ($path in $paths) {
     $file = Get-Item -LiteralPath $path
     if ($file.PSIsContainer -or $file.LinkType) { throw "Unexpected file at $path" }

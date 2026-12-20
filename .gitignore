@@ -1,4 +1,5 @@
 target/
+/tools/__pycache__/
 proof_out/
 demo_out/
 dist/

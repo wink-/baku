@@ -21,7 +21,9 @@ if ((git -C $repo rev-parse --is-shallow-repository) -ne 'false' -or
 $branch = git -C $repo symbolic-ref HEAD
 $commit = git -C $repo rev-parse HEAD
 $refs = @('HEAD', $branch)
-if (git -C $repo for-each-ref --format='%(refname)' refs/tags/v0.7.5) { $refs += 'refs/tags/v0.7.5' }
+$pin = & "$PSScriptRoot/radeon-base.ps1"
+$tag = "refs/tags/$($pin.tag)"
+if (git -C $repo for-each-ref --format='%(refname)' $tag) { $refs += $tag }
 if (git -C $repo for-each-ref --format='%(refname)' refs/keep/pr-384) { $refs += 'refs/keep/pr-384' }
 $parent = Split-Path $outPath -Parent
 $work = Join-Path $parent ('build-' + [guid]::NewGuid().ToString('N'))

@@ -6,12 +6,13 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Sha256,
     [Parameter(Mandatory)][string]$BlenderZip,
     [Parameter(Mandatory)][string]$Out,
-    [Parameter(Mandatory)][ValidatePattern('^0\.7\.5-hiprt\.[1-9][0-9]*$')][string]$Version
+    [Parameter(Mandatory)][string]$Version
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot -Parent
 $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+$pin = & "$PSScriptRoot/radeon-base.ps1" -Version $Version
 $name = "baku-$version-windows-x64"
 if (Test-Path -LiteralPath $dir) { throw 'Choose a new output directory.' }
 if ((Get-FileHash -LiteralPath $Engine).Hash -ne $Sha256) { throw 'Unexpected engine archive.' }
@@ -29,7 +30,7 @@ foreach ($file in 'bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/hiprt0200
 # Verify the actual CLI and daemon, not just the checkout used for packaging.
 # Only run this packager on a trusted local build, never on a downloaded kit.
 & "$PSScriptRoot/sign-hiprt.ps1" -Stage $stage -CheckOnly
-& "$PSScriptRoot/test-windows-build.ps1" -Bin "$stage/bin" -Version $Version -Commit $commit
+& "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $stage -Version $Version -OutDir "$dir/gpu"
 $kernels = "$stage/lib/5.3/scripts/addons_core/cycles/lib"
 $arches = @(Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File | ForEach-Object {
     $_.Name -replace '^kernel_|\.fatbin\.zst$',''
@@ -47,7 +48,7 @@ Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/W
 [ordered]@{
     version = $version
     source = "https://github.com/wink-/baku/tree/$commit"
-    base = '96647733b5438ff77f45c22152ed730d3c9187bf'
+    base = $pin.commit
     engine = $Sha256.ToLowerInvariant()
     cargoLock = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash.ToLowerInvariant()
     signerSHA256 = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim()

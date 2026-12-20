@@ -4,6 +4,7 @@
 param(
     [Parameter(Mandatory,ParameterSetName='Engine')][string]$Stage,
     [Parameter(Mandatory,ParameterSetName='Launcher')][string]$Launcher,
+    [Parameter(ParameterSetName='Engine')][string]$Version = $env:RELEASE_VERSION,
     [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,10 @@ $PSNativeCommandUseErrorActionPreference = $true
 $pin = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim()
 if ($pin -notmatch '^[0-9a-f]{64}$') { throw 'Missing signer fingerprint.' }
 if (!$CheckOnly) {
+    if ($Stage) {
+        if (!$Version) { throw 'Provide -Version or set RELEASE_VERSION before signing.' }
+        & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $Stage -Version $Version
+    }
     $certs = @(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object {
         $_.HasPrivateKey -and $_.GetCertHashString('SHA256') -eq $pin -and
         $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date)

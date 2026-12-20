@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import zipfile
 
+from radeon_sync import pinned
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 FILES = ("bin/ba.exe", "bin/ba-daemon.exe", "bin/baku.dll",
@@ -43,7 +45,10 @@ def main():
     p.add_argument("--tsa", type=Path, default="/etc/ssl/certs/ca-certificates.crt")
     p.add_argument("--osslsigncode", default="osslsigncode")
     args = p.parse_args()
-    check(re.fullmatch(r"0\.7\.5-hiprt\.[1-9][0-9]*", args.version), "Unexpected release version")
+    tag, upstream = pinned()
+    check(re.fullmatch(re.escape(tag[1:]) + r"-hiprt\.[1-9][0-9]*", args.version), "Unexpected release version")
+    check(subprocess.check_output(["git", "merge-base", "HEAD", upstream], cwd=ROOT, text=True).strip()
+          == upstream, "Missing pinned upstream ancestry")
     base = f"baku-{args.version}-windows-x64"
     portable, kit = (args.directory / (base + suffix) for suffix in (".zip", "-kit.zip"))
     sums = (args.directory / "SHA256SUMS").read_text(encoding="ascii").splitlines()
@@ -63,6 +68,7 @@ def main():
         build = json.loads(engine.read("build.json"))
         check(manifest["commit"] == head and build["source"] == "https://github.com/wink-/baku/tree/" + head,
               "Source commit mismatch")
+        check(build["base"] == upstream, "Upstream commit mismatch")
         check(build["version"] == args.version and build["cargoLock"] == digest((ROOT / "Cargo.lock").open("rb")),
               "Version or lockfile mismatch")
         check(build["signerSHA256"] == manifest["signerSHA256"] == PIN, "Unexpected certificate pin")

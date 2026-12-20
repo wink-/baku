@@ -69,8 +69,8 @@ def plan(tag, sha, dev=False):
     files = git("diff", "--name-only", old, sha).splitlines()
     review = [p for p in files if REVIEW.search(p)]
     count = git("rev-list", "--count", f"{old}..{sha}")
-    summary = (f"[{old_tag} → {tag}](https://github.com/{UPSTREAM}/compare/{old}...{sha})"
-               f" · {count} commits · {len(files)} changed paths · {len(review)} flagged for review\n\n"
+    summary = (f"[{old_tag} to {tag}](https://github.com/{UPSTREAM}/compare/{old}...{sha})"
+               f" | {count} commits | {len(files)} changed paths | {len(review)} flagged for review\n\n"
                f"Upstream commit `{sha}`, fork parent `{head}`.")
     if review:
         # Expose only safe path characters in the PR and step summary.

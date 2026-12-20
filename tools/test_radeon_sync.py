@@ -72,18 +72,24 @@ class SyncTest(unittest.TestCase):
     def test_draft_retry_and_deduplication(self):
         git("init", "--bare", "--quiet", "remote.git")
         git("remote", "add", "origin", str(Path("remote.git").resolve()))
-        os.environ.update(GITHUB_REPOSITORY=sync.FORK, GITHUB_REF=f"refs/heads/{sync.MAIN}", GITHUB_SHA=self.head)
+        os.environ.update(GITHUB_REPOSITORY=sync.FORK, GITHUB_REF="refs/heads/main", GITHUB_SHA=self.head)
         result = plan(self.tag, self.new)
         self.assertIn("ba-cycles-worker", result[2])
         self.assertEqual(json.loads(git("show", f"{result[1]}:{sync.PIN}")),
                          {"tag": self.tag, "commit": self.new})
         self.assertEqual(git("diff", "--cached"), "")
+        with patch.dict(os.environ, GITHUB_REF="refs/heads/dev"), patch.object(sync, "api") as api:
+            with self.assertRaisesRegex(SystemExit, "default workflow"):
+                sync.propose(self.tag, self.new, *result)
+            api.assert_not_called()
         commands = []
+        bodies = []
 
         def dispatch(*args, **kwargs):
             if args[0] == "git":
                 return original(*args, **kwargs)
             commands.append(args)
+            bodies.append(kwargs["input"])
             return "https://example.invalid/draft"
 
         original = sync.run
@@ -93,7 +99,10 @@ class SyncTest(unittest.TestCase):
             for _ in range(3):
                 sync.propose(self.tag, self.new, *result)
         self.assertEqual(len(commands), 2)
-        self.assertTrue(all("--draft" in c and sync.MAIN in c for c in commands))
+        for command, body in zip(commands, bodies, strict=True):
+            self.assertIn("--draft", command)
+            self.assertEqual(command[command.index("--base") + 1], "main")
+            self.assertIn("https://github.com/wink-/baku/blob/main/MAINTENANCE.md", body)
         shas = Path("output").read_text().splitlines()
         self.assertEqual(shas[0], shas[1])
         candidate = shas[0].split("=")[1]

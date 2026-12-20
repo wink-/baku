@@ -1,9 +1,9 @@
 name: Windows AMD checks
 on:
   push:
-    branches: [codex/windows-amd, codex/windows-release-hardening, codex/radeon-maintenance, codex/radeon-release, 'codex/upstream-*']
+    branches: [main, codex/windows-release-hardening, codex/radeon-maintenance, codex/radeon-release, 'codex/upstream-*']
   pull_request:
-    branches: [codex/windows-amd]
+    branches: [main]
   schedule:
     - cron: '27 8 * * 2'
   workflow_dispatch:

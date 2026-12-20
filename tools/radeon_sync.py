@@ -10,7 +10,7 @@ import sys
 
 FORK = "wink-/baku"
 UPSTREAM = "anomalyco/baku"
-MAIN = "codex/windows-amd"
+MAIN = "main"
 PIN = "tools/radeon-upstream.json"
 STABLE = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 REVIEW = re.compile(r"blender|cycles|hiprt|hip[_./-]|radeon|gpu|kernel|windows|^patches/|"
@@ -139,7 +139,7 @@ def propose(tag, sha, head, tree, summary):
             "- [ ] After review, stage `" + tag + "-hiprt.1` with "
             "`.\\tools\\radeon.ps1 test -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
             "and compare HIP and HIP RT on the RX 6600 XT.\n"
-            "- [ ] Follow [the release checklist](https://github.com/wink-/baku/blob/codex/windows-amd/MAINTENANCE.md) "
+            f"- [ ] Follow [the release checklist](https://github.com/{FORK}/blob/{MAIN}/MAINTENANCE.md) "
             "and repeat the GPU checks on the exact release commit before signing.")
     url = run("gh", "pr", "create", "--repo", FORK, "--base", MAIN, "--head", branch, "--draft",
               "--title", f"Sync Baku {tag} for Radeon Windows", "--body-file", "-", input=body)

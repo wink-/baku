@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.repository == 'wink-/baku' && github.ref == 'refs/heads/codex/windows-amd'
+    if: github.repository == 'wink-/baku' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -48,7 +48,7 @@ jobs:
     needs: compare
     if: >-
       always() && !cancelled() && github.repository == 'wink-/baku' &&
-      github.ref == 'refs/heads/codex/windows-amd' &&
+      github.ref == 'refs/heads/main' &&
       (github.event.schedule == '43 11 * * 1' || github.event_name == 'workflow_dispatch' ||
        needs.compare.outputs.available == 'true')
     runs-on: ubuntu-24.04

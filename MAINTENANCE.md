@@ -1,6 +1,6 @@
 # Maintaining Baku for Windows Radeon
 
-Follow [stable Baku releases](https://github.com/anomalyco/baku/releases) until the official Windows package meets the hardware checks below. The protected branch is `codex/windows-amd`. [The upstream pin](tools/radeon-upstream.json) records the official tag and exact commit included in this branch. The published ZIP may lag the branch during hardware testing.
+Follow [stable Baku releases](https://github.com/anomalyco/baku/releases) until the official Windows package meets the hardware checks below. The protected branch is `main`. [The upstream pin](tools/radeon-upstream.json) records the official tag and exact commit included in this branch. The published ZIP may lag the branch during hardware testing.
 
 ## Automation
 
@@ -15,8 +15,8 @@ Follow [stable Baku releases](https://github.com/anomalyco/baku/releases) until 
 The daily check follows the latest stable release and may skip intermediate tags. Use **Run workflow** on the protected branch for an immediate check. `preview` compares stable releases without writing. `dev` previews the development branch without moving the pin. `propose` performs the scheduled check now.
 
 ```powershell
-gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=preview
-gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=dev
+gh workflow run sync-radeon.yml -R wink-/baku --ref main -f mode=preview
+gh workflow run sync-radeon.yml -R wink-/baku --ref main -f mode=dev
 ```
 
 For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11+. Run `.\tools\radeon.ps1 sync` for a stable preview and official package check or add `-Dev` to preview development only. Include `-BlenderArchive $archive` with `-Dev` to check patches from the proposed merge, as the weekly workflow does. It reads the merged patch files as data. It never runs the merged build scripts. The preview fetches objects and uses `git merge-tree` without switching branches. Run `python -B tools/test_radeon_sync.py` for offline tests.
@@ -39,8 +39,8 @@ For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11
 ```powershell
 $tag = Read-Host 'Official stable tag from the summary'
 $sha = Read-Host 'Full upstream commit from the summary'
-git fetch origin codex/windows-amd
-git switch -c "codex/upstream-$tag" origin/codex/windows-amd
+git fetch origin main
+git switch -c "codex/upstream-$tag" origin/main
 git fetch --no-tags https://github.com/anomalyco/baku.git "refs/tags/$tag"
 if ((git rev-parse 'FETCH_HEAD^0') -cne $sha) { throw 'Investigate the tag' }
 git merge --no-ff --no-commit $sha
@@ -50,7 +50,7 @@ git diff --cached --check
 git commit -m "Merge Baku $tag for Windows Radeon testing"
 .\tools\radeon-base.ps1
 git push -u origin HEAD
-gh pr create --repo wink-/baku --base codex/windows-amd --head "codex/upstream-$tag" --draft --fill
+gh pr create --repo wink-/baku --base main --head "codex/upstream-$tag" --draft --fill
 ```
 
 ## Test one portable ZIP

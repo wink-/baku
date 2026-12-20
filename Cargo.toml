@@ -75,7 +75,7 @@ authors = ["Baku contributors"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 regex-lite = "0.1"
 thiserror = "2"
 libc = "0.2"
@@ -109,3 +109,5 @@ codegen-units = 1
 # iroh-blobs with the stale-complete-entry repair fix: see third_party/iroh-blobs-0.105.0/README.baku.md.
 [patch.crates-io]
 iroh-blobs = { path = "third_party/iroh-blobs-0.105.0" }
+# Keep postcard on the allocation-backed API throughout the Windows farm dependency tree.
+iroh-tickets = { path = "third_party/iroh-tickets-1.0.0" }

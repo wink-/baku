@@ -22,7 +22,7 @@ ba-imaging = { path = "../crates/ba-imaging" }
 ba-test-support = { path = "../crates/ba-test-support" }
 tear-host = { git = "https://github.com/anomalyco/tear.git", rev = "2819cc4306fc6b4ab7eed94ee475fbc4493043df" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 libc = "0.2"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
@@ -68,3 +68,4 @@ ufbx = "0.11.7"
 # iroh-blobs with the stale-complete-entry repair fix: see third_party/iroh-blobs-0.105.0/README.baku.md.
 [patch.crates-io]
 iroh-blobs = { path = "../third_party/iroh-blobs-0.105.0" }
+iroh-tickets = { path = "../third_party/iroh-tickets-1.0.0" }

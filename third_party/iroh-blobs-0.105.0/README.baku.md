@@ -1,11 +1,15 @@
-# iroh-blobs 0.105.0, vendored with one change
+# iroh-blobs 0.105.0, vendored with a storage fix and a dependency adjustment
 
 The crate as published on crates.io (iroh-blobs 0.105.0, `.crate` sha256
 `b9ef502f80b48a0d87bc6b4212a9140ecc2915e2683cb3f2606b9241fec4349a`), licences
 (LICENSE-APACHE, LICENSE-MIT) kept, used through `[patch.crates-io]` in the workspace
 `Cargo.toml` and in `tear/Cargo.toml`.
 
-## The change
+The Radeon fork also disables the optional postcard default features in
+`Cargo.toml`, keeping `use-std` and `experimental-derive`. See
+[`iroh-tickets`](../iroh-tickets-1.0.0/README.baku.md) for the matching change.
+
+## The storage fix
 
 `src/store/fs/bao_file.rs`, `BaoFileStorage::complete()`:
 

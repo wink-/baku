@@ -30,10 +30,15 @@ fn main() {
         lib_dir.join("include/ba_shim_freestyle.h").display()
     );
     // The fluid driver structs the shim includes: a change there is an ABI change for ba-fluid.
-    println!(
-        "cargo:rerun-if-changed={}",
-        lib_dir.join("include/manta_fluid_driver.h").display()
-    );
+    // Windows installs only the two shim headers. Watching a missing file forces
+    // a relink on every build. Watch its parent so a later install is detected.
+    let fluid = lib_dir.join("include/manta_fluid_driver.h");
+    let watch = if target_os == "windows" && !fluid.exists() {
+        lib_dir.join("include")
+    } else {
+        fluid
+    };
+    println!("cargo:rerun-if-changed={}", watch.display());
 
     // MSVC links baku.lib. The Windows loader, not the linker, resolves baku.dll at
     // runtime. In development prepend BAKU_LIB_DIR to PATH for cargo test / cargo run.

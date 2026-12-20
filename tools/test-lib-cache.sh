@@ -30,6 +30,14 @@ for input in patches/blender-5.3-ba-lib.patch tools/build-blender.sh tools/build
   [ "$changed" != "$LIB_RECIPE_KEY" ] || { echo "Key ignores $input"; exit 1; }
   mv original "$input"
 done
+windows=$(key windows-x64)
+for input in tools/windows-kernels.h tools/windows-kernels.json tools/windows_kernels.py; do
+  cp "$input" original
+  printf x >> "$input"
+  [ "$(key windows-x64)" != "$windows" ] || { echo "Windows key ignores $input"; exit 1; }
+  [ "$(key "$PLATFORM")" = "$LIB_RECIPE_KEY" ] || { echo "Linux key depends on $input"; exit 1; }
+  mv original "$input"
+done
 echo "PASS deterministic recipe, platform separation and one-byte changes"
 
 # Stand in for the network and ABI scanner. Exercise the real archive, artifact

@@ -9,6 +9,7 @@ import subprocess
 import zipfile
 
 from radeon_sync import pinned
+from windows_kernels import selected, verify_archive
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -76,11 +77,9 @@ def main():
               "Kit engine mismatch")
         check(digest(outer.open("baku.bundle")) == manifest["bundle"], "Source bundle mismatch")
         check(digest(outer.open("hiprt-launcher.exe")) == manifest["launcher"], "Launcher mismatch")
-        for arch in build["amdKernels"]:
-            directory = "lib/5.3/scripts/addons_core/cycles/lib/"
-            for leaf in (f"kernel_{arch}.fatbin.zst", f"kernel_rt_{arch}.hipfb.zst"):
-                check(engine.getinfo(directory + leaf).file_size > 0, "Empty kernel")
-        check(len(set(build["amdKernels"])) == 19, "Incomplete AMD kernel set")
+        verify_archive(engine, "full")
+        arches = sorted(name.split(".")[0][7:] for name in selected("radeon") if name.startswith("kernel_gfx"))
+        check(sorted(build["amdKernels"]) == arches, "Incorrect AMD kernel manifest")
         for entry in (*FILES, "hiprt-launcher.exe"):
             source = outer if entry == "hiprt-launcher.exe" else engine
             path = args.out / Path(entry).name

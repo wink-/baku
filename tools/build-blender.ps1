@@ -266,8 +266,11 @@ if ($env:BLENDER_LIBDIR -and ($isOverlay -or (!$gitItem -and !(Test-Path "$libs\
 $optixCommit = '50021ea0af6d41609a97777ceebbdf1e1d34efe7'
 Install-Tree $optix $optixCommit '4edf6be8cef40b4f41c181ff181a033b996daf1d8c4206695e4da746137e6af1' `
     "https://github.com/NVIDIA/optix-dev/archive/$optixCommit.tar.gz"
+$kernelPatch = Join-Path $PSScriptRoot '../patches/windows-kernels.patch'
+$deviceSource = "$src/intern/cycles/device/device.cpp"
+$hasGuard = Select-String -LiteralPath $deviceSource -SimpleMatch 'baku_windows_kernels.h' -Quiet
 if (Test-Path "$src\source\creator\ba_shim.h") {
-    Invoke-Checked git @('-C', $src, 'apply', '--reverse', '--check', $patch)
+    if (!$hasGuard) { Invoke-Checked git @('-C', $src, 'apply', '--reverse', '--check', $patch) }
 } else {
     Invoke-Checked git @('-C', $src, 'apply', $patch)
 }
@@ -280,6 +283,22 @@ Invoke-Checked git @('-C', $src, 'apply', '--reverse', '--check', $rtPatch)
 if (!(Select-String -LiteralPath "$src/intern/cycles/device/hiprt/queue.cpp" -SimpleMatch 'BAKU_HIPRT_DISPATCH' -Quiet)) {
     throw 'Worker patch was skipped. Check GIT_CEILING_DIRECTORIES.'
 }
+
+# This overlay touches files created by the base shim. Check both together on reruns.
+if (!$hasGuard) { Invoke-Checked git @('-C', $src, 'apply', $kernelPatch) }
+if (!(Select-String -LiteralPath $deviceSource -SimpleMatch 'baku_windows_kernels.h' -Quiet)) {
+    throw 'Kernel guard patch was skipped. Check GIT_CEILING_DIRECTORIES.'
+}
+$combined = [IO.Path]::GetTempFileName()
+try {
+    [IO.File]::WriteAllText($combined, [IO.File]::ReadAllText($patch) + [char]10 +
+        [IO.File]::ReadAllText($kernelPatch), [Text.UTF8Encoding]::new($false))
+    Invoke-Checked git @('-C', $src, 'apply', '--reverse', '--check', $combined)
+} finally {
+    Remove-Item -LiteralPath $combined
+}
+Copy-Item -LiteralPath "$PSScriptRoot/windows-kernels.h" -Destination "$src/intern/cycles/device/baku_windows_kernels.h" -Force
+Invoke-Checked python @('-I', "$PSScriptRoot/windows_kernels.py", '--header', "$src/intern/cycles/device/baku_kernel_pins.inc")
 
 # Blender's stock usd_ms.dll links python313.dll and exports boost::python. WITH_PYTHON=OFF must not
 # ship that, so build the Python-free OpenUSD overlay with tools/build-usd-nopy.ps1 and link against
@@ -426,6 +445,8 @@ foreach ($pattern in $patterns) {
     if (!$files) { throw "Missing Cycles kernels: $portable/$relative/$pattern" }
     $files | Copy-Item -Destination "$prefix/$relative"
 }
+
+Invoke-Checked python @('-I', "$PSScriptRoot/windows_kernels.py", '--check', "$prefix/$relative")
 
 $header = (Get-Content -Raw -LiteralPath "$prefix\include\ba_shim.h") + "`n" +
     (Get-Content -Raw -LiteralPath "$prefix\include\ba_shim_freestyle.h")

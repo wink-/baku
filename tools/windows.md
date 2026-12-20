@@ -15,7 +15,7 @@ irm https://anoma.ly/release/baku/cli/stable/install-ps1 | iex
 
 ## Build from source
 
-Use 64-bit PowerShell 5.1 or 7, Git with Git LFS, stable Rust (`x86_64-pc-windows-msvc`),
+Use 64-bit PowerShell 5.1 or 7, Python 3.10+ on the build host, Git with Git LFS, stable Rust (`x86_64-pc-windows-msvc`),
 and VS 2022 Build Tools with Desktop development with C++, Windows SDK and CMake tools
 (includes Ninja). The scripts import `vcvars64.bat` automatically. Use a short local
 NTFS path for the checkout and Blender build. Run the commands from the root of
@@ -89,7 +89,10 @@ It can be smaller than the image when the queue splits the work.
 If the standard probe passes and RT fails, inspect `bin/hiprt0200564.dll` and
 the kernel pair under `lib/5.3/scripts/addons_core/cycles/lib/`. For the 6600 XT
 these are `kernel_gfx1032.fatbin.zst` and `kernel_rt_gfx1032.hipfb.zst`.
-The release checks verify one matching RT kernel per standard HIP kernel.
+The release checks verify the exact stock kernel set, sizes and SHA-256 hashes
+at staging and again in the ZIP. Rebuild the native library to embed those pins
+in the Cycles device guard. For local Radeon-only and RX 6600 XT builds see
+[compact Windows builds](../WINDOWS-COMPACT.md).
 If both probes fail with `SUN_LEN`, shorten `BAKU_RUNTIME_DIR` and retry in
 fresh output folders.
 

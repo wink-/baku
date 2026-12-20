@@ -670,6 +670,8 @@ try {
         $licenseDir = [IO.Path]::Combine($package, 'lib', 'license')
         New-Item -ItemType Directory -Force -Path $licenseDir | Out-Null
         Copy-Item -LiteralPath $ufbxLicense -Destination ([IO.Path]::Combine($licenseDir, 'ufbx-write-LICENSE.txt')) -Force
+        Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-MIT" -Destination "$licenseDir/iroh-tickets-LICENSE-MIT.txt"
+        Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-APACHE" -Destination "$licenseDir/iroh-tickets-LICENSE-APACHE.txt"
 
         Get-ChildItem -LiteralPath "$package\lib\5.3" -Filter '__pycache__' -Recurse -Directory |
             Remove-Item -Recurse -Force

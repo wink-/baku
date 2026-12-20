@@ -9,8 +9,9 @@ to run it.
 ## Choose one download
 
 Get the ZIP and `SHA256SUMS` from the [Windows release](https://github.com/wink-/baku/releases/latest).
-Use `Get-FileHash -Algorithm SHA256 .\baku-*.zip` to compare your file with
-the published digest. These are unsigned community builds. The release page's
+Before extracting, compare `Get-FileHash -Algorithm SHA256 .\baku-*.zip` with
+the digest for the exact file. Read [the security notes](SECURITY.md) for
+the limits of this check. These are unsigned community builds. The release page's
 automatic source archives contain source code only.
 
 | Package | How to use it |
@@ -96,8 +97,8 @@ was tested directly, on driver 26.12.1.
 
 ## Install the offline kit on another PC
 
-The kit is an unsigned community build. Compare its SHA-256 with the trusted
-value in the release notes. The bundled manifest checks file integrity.
+The kit is an unsigned community build. Compare its SHA-256 with the
+corresponding entry in `SHA256SUMS`. The bundled manifest checks file integrity.
 Extract the outer ZIP into a new directory. From that directory run
 
 ```powershell

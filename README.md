@@ -14,7 +14,8 @@ community fork of [anomalyco/baku](https://github.com/anomalyco/baku).
 **[Download the Windows release](https://github.com/wink-/baku/releases/latest)**
  · [Setup and GPU verification](HIPRT.md) · [Build and source notes](WINDOWS-SOURCES.md)
 
-For a first render, extract the **portable ZIP** and open PowerShell there.
+Read the [security notes](SECURITY.md) and verify the download. For a first
+render, extract the **portable ZIP** to a new private folder and open PowerShell there.
 
 ```powershell
 $env:BAKU_HIPRT = '1'

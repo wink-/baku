@@ -36,7 +36,13 @@ portable archive. The kit contains this same archive as `baku-hiprt.zip`.
   under `lib/5.3/scripts/addons_core/cycles/license` and the ufbx-write notice
   under `lib/license`. Individual dependencies retain their respective licenses.
 
-## Rebuilding
+## Building a follow-up release
+
+The information above describes the historical HIP RT 1 release. The dependency
+changes on this branch require **rebuilding both Rust binaries**. Reusing the
+0.7.5 upstream executables will leave their original dependencies in place.
+Start from the current checkout's `tools/windows.md` and use
+the same version in both packaging steps. The initial release was built as follows.
 
 Follow [the Windows build guide](https://github.com/wink-/baku/blob/v0.7.5-hiprt.1/tools/windows.md)
 to compile the library, CLI and daemon and create an engine ZIP. For the
@@ -45,13 +51,13 @@ locally built DLLs, `usd` and `materialx` folders were staged under `bin`,
 and the installed `5.3` tree under `lib`. The resulting staging tree was
 checked and packed with `tools/release-build.ps1 -Pack`.
 
-From a clean full checkout on the `codex/windows-amd` branch, use PowerShell 7.3+
+From a clean full checkout on the release branch, use PowerShell 7.3+
 and the VS 2022 x64 C++ tools to package a tested engine. Set `$engine` to its
 archive, `$digest` to its recorded SHA-256 and `$blender` to the pinned
 `blender-5.3.0-windows-x64.zip`. Use an output folder under `dist`.
 
 ```powershell
-.\tools\package-windows-amd.ps1 -Engine $engine -Sha256 $digest -BlenderZip $blender -Out .\dist\release
+.\tools\package-windows-amd.ps1 -Version $env:RELEASE_VERSION -Engine $engine -Sha256 $digest -BlenderZip $blender -Out .\dist\release
 ```
 
 This produces the portable ZIP, installer kit and `SHA256SUMS` locally.

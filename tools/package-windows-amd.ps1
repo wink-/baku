@@ -5,13 +5,13 @@ param(
     [Parameter(Mandatory)][string]$Engine,
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Sha256,
     [Parameter(Mandatory)][string]$BlenderZip,
-    [Parameter(Mandatory)][string]$Out
+    [Parameter(Mandatory)][string]$Out,
+    [Parameter(Mandatory)][ValidatePattern('^0\.7\.5-hiprt\.[1-9][0-9]*$')][string]$Version
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot -Parent
 $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
-$version = '0.7.5-hiprt.1'
 $name = "baku-$version-windows-x64"
 if (Test-Path -LiteralPath $dir) { throw 'Choose a new output directory.' }
 if ((Get-FileHash -LiteralPath $Engine).Hash -ne $Sha256) { throw 'Unexpected engine archive.' }
@@ -22,14 +22,13 @@ if (git -C $root status --porcelain) { throw 'Commit the release files before pa
 $commit = git -C $root rev-parse HEAD
 $stage = Join-Path $dir 'portable'
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Engine).Path, $stage)
-# The original development package carried a build note. Replace it with
-# public provenance and license notices while keeping every runtime file intact.
-$note = Join-Path $stage 'HOMESTEAD.txt'
-if (Test-Path -LiteralPath $note) { Remove-Item -LiteralPath $note }
 foreach ($file in 'bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/hiprt0200564.dll',
     'bin/OpenImageDenoise_device_hip.dll','lib/license/ufbx-write-LICENSE.txt','LICENSE') {
     if (!(Test-Path -LiteralPath "$stage/$file" -PathType Leaf)) { throw "Missing $file" }
 }
+# Verify the actual CLI and daemon, not just the checkout used for packaging.
+# Only run this packager on a trusted local build, never on a downloaded kit.
+& "$PSScriptRoot/test-windows-build.ps1" -Bin "$stage/bin" -Version $Version -Commit $commit
 $kernels = "$stage/lib/5.3/scripts/addons_core/cycles/lib"
 $arches = @(Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File | ForEach-Object {
     $_.Name -replace '^kernel_|\.fatbin\.zst$',''
@@ -43,12 +42,13 @@ $licenses = Join-Path $stage 'lib/license/blender'
 tar.exe -xf $BlenderZip -C $licenses --strip-components 2 'blender-5.3.0-windows-x64/license'
 if (!(Test-Path -LiteralPath "$licenses/spdx/GPL-3.0-or-later.txt")) { throw 'Blender notices missing.' }
 Copy-Item -LiteralPath "$root/HIPRT.md" -Destination "$stage/README.md"
-Copy-Item -LiteralPath "$root/examples/espresso.js","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1" -Destination $stage
+Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1" -Destination $stage
 [ordered]@{
     version = $version
     source = "https://github.com/wink-/baku/tree/$commit"
     base = '96647733b5438ff77f45c22152ed730d3c9187bf'
     engine = $Sha256.ToLowerInvariant()
+    cargoLock = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash.ToLowerInvariant()
     amdKernels = $arches
 } | ConvertTo-Json | Set-Content -LiteralPath "$stage/build.json"
 $portable = Join-Path $dir "$name.zip"

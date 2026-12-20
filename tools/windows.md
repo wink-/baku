@@ -102,7 +102,7 @@ keep the scene, sample count, lighting and denoising settings fixed.
 ## Package and install
 
 ```powershell
-$env:RELEASE_VERSION = '0.7.5'  # base version for this fork
+$env:RELEASE_VERSION = '0.7.5-hiprt.2'  # example candidate version
 .\tools\release-build.ps1 .\dist
 ```
 
@@ -110,6 +110,11 @@ For signing, run with `-StageOnly`, sign `ba.exe`, `ba-daemon.exe` and `baku.dll
 `dist\stage\baku-<version>-windows-x64\bin`, then run with `-Pack`. The resulting
 `baku-<version>-windows-x64.zip` is portable. Unpack it and run `bin\ba.exe` directly
 for a local build.
+
+For AMD packaging use the same version in `package-windows-amd.ps1` and
+the engine built from this exact clean checkout. The packager runs the
+trusted CLI and daemon and checks both commit identifiers. See
+[Windows sources](../WINDOWS-SOURCES.md) for the release procedure.
 
 `.\.github\release\install.ps1 -ReleaseUrl <signed-release-directory>` requires `SHA256SUMS` and the
 release key's signature (`SHA256SUMS.sshsig` via OpenSSH 8.1+ or `SHA256SUMS.sig` via

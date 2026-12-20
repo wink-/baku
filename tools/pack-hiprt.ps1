@@ -32,7 +32,7 @@ Push-Location -LiteralPath $work
 try {
     cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe "$PSScriptRoot/hiprt-launcher.cpp" /link /Brepro
     Copy-Item -LiteralPath 'hiprt-launcher.exe',"$PSScriptRoot/install-hiprt.ps1","$PSScriptRoot/test-windows-hip.ps1",
-        "$repo/LICENSE","$repo/WINDOWS-SOURCES.md","$repo/examples/espresso.js" -Destination $kit
+        "$repo/LICENSE","$repo/SECURITY.md","$repo/WINDOWS-SOURCES.md","$repo/examples/espresso.js" -Destination $kit
     Copy-Item -LiteralPath "$repo/HIPRT.md" -Destination "$kit/README.md"
     Copy-Item -LiteralPath $source -Destination "$kit/baku-hiprt.zip"
     if ((Get-FileHash -LiteralPath "$kit/baku-hiprt.zip").Hash -ne $Sha256) { throw 'Staged engine hash mismatch.' }

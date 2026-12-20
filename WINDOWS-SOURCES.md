@@ -1,6 +1,6 @@
 # Windows build sources and notices
 
-Baku 0.7.5-hiprt.1 is a community Windows x64 build, modified on December 19,
+Baku 0.7.5-hiprt.2 is a community Windows x64 build, modified on December 20,
 2026. The packaged `build.json` gives the source commit and AMD kernel list.
 The program is distributed under GPL-3.0-or-later, without warranty. See
 `LICENSE` and `lib/license/blender/spdx/GPL-3.0-or-later.txt` inside the
@@ -8,13 +8,13 @@ portable archive. The kit contains this same archive as `baku-hiprt.zip`.
 
 ## Source for this release
 
-- [Baku fork at v0.7.5-hiprt.1](https://github.com/wink-/baku/tree/v0.7.5-hiprt.1)
+- [Baku fork at v0.7.5-hiprt.2](https://github.com/wink-/baku/tree/v0.7.5-hiprt.2)
   includes the build scripts, patches, launcher and dependency lockfiles.
-  [Download the source ZIP](https://github.com/wink-/baku/archive/refs/tags/v0.7.5-hiprt.1.zip)
+  [Download the source ZIP](https://github.com/wink-/baku/archive/refs/tags/v0.7.5-hiprt.2.zip)
   or clone the Git bundle included in the installer kit.
-- The CLI and daemon are unchanged from
+- The CLI and daemon are rebuilt from this fork with the updated lockfile based on
   [anomalyco/baku v0.7.5](https://github.com/anomalyco/baku/tree/96647733b5438ff77f45c22152ed730d3c9187bf).
-  The upstream Windows ZIP SHA-256 is `5ba52a8a5041d400f8104ee8016b9dfbb62ca7b00f9590cdb21ac80a3394b6b0`.
+  See `Cargo.lock`, `third_party/iroh-tickets-1.0.0/README.baku.md` and the license files in `lib/license`.
 - Thanks to [a-ldnstntng](https://github.com/a-ldnstntng) for the initial
   [Windows HIP build and kernel packaging](https://github.com/anomalyco/baku/pull/384).
   This fork adds MaterialX staging, HIP RT support, dispatch tracing, verification,
@@ -36,29 +36,31 @@ portable archive. The kit contains this same archive as `baku-hiprt.zip`.
   under `lib/5.3/scripts/addons_core/cycles/license` and the ufbx-write notice
   under `lib/license`. Individual dependencies retain their respective licenses.
 
-## Building a follow-up release
+## Building the Windows release
 
-The information above describes the historical HIP RT 1 release. The dependency
-changes on this branch require **rebuilding both Rust binaries**. Reusing the
-0.7.5 upstream executables will leave their original dependencies in place.
-Start from the current checkout's `tools/windows.md` and use
-the same version in both packaging steps. The initial release was built as follows.
+Use the [Windows build guide](https://github.com/wink-/baku/blob/v0.7.5-hiprt.2/tools/windows.md)
+from a full clean checkout. Build the patched Blender library, select Rust
+1.99.1 with the MSVC x64 target and run `tools/release-build.ps1` to produce
+a local build. No signing key is needed for a local build.
 
-Follow [the Windows build guide](https://github.com/wink-/baku/blob/v0.7.5-hiprt.1/tools/windows.md)
-to compile the library, CLI and daemon and create an engine ZIP. For the
-published engine the upstream Windows CLI and daemon were retained. The
-locally built DLLs, `usd` and `materialx` folders were staged under `bin`,
-and the installed `5.3` tree under `lib`. The resulting staging tree was
-checked and packed with `tools/release-build.ps1 -Pack`.
-
-From a clean full checkout on the release branch, use PowerShell 7.3+
-and the VS 2022 x64 C++ tools to package a tested engine. Set `$engine` to its
-archive, `$digest` to its recorded SHA-256 and `$blender` to the pinned
-`blender-5.3.0-windows-x64.zip`. Use an output folder under `dist`.
+The public packaging steps require the project key held outside Git and CI.
+Use PowerShell 7.3+ and Visual Studio 2022 with the Windows SDK. Set
+`$env:BAKU_LIB_DIR` to the native build, and `$blender` to the pinned Blender
+Windows ZIP. Use new output directories.
 
 ```powershell
+$env:RELEASE_VERSION = '0.7.5-hiprt.2'
+python tools/audit-windows.py
+.\tools\release-build.ps1 .\dist\engine -StageOnly
+.\tools\sign-hiprt.ps1 -Stage .\dist\engine\stage\baku-0.7.5-hiprt.2-windows-x64
+.\tools\release-build.ps1 .\dist\engine -Pack
+$engine = '.\dist\engine\baku-0.7.5-hiprt.2-windows-x64.zip'
+$digest = (Get-FileHash $engine).Hash
 .\tools\package-windows-amd.ps1 -Version $env:RELEASE_VERSION -Engine $engine -Sha256 $digest -BlenderZip $blender -Out .\dist\release
 ```
 
-This produces the portable ZIP, installer kit and `SHA256SUMS` locally.
-Run the paired probes on the extracted assets before publishing.
+Verify the archives with `tools/verify-windows-amd.py`, test a clean install
+and run `check-radeon.ps1` before publishing. The GitHub release workflow
+checks the published packages and attests its signature verification result.
+The source bundle contains Baku's sources and patches. External dependencies
+and toolchains are required to rebuild.

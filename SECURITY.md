@@ -1,38 +1,55 @@
-# Windows Radeon security notes
+# Baku Windows Radeon security
 
-The Windows HIP RT build is a community fork. Run it as a standard user.
-For local projects, use a private working directory and a short private
-runtime path. Use separate session names for unrelated projects. Review
-scripts, extensions, scene files and asset sources before opening them.
-A script's `--root` limits its filesystem operations. Native media loaders,
-GPU drivers and the account running Baku remain part of the trust boundary.
-Keep unknown projects away from credentials and private files. Use a disposable,
-isolated environment for unfamiliar content. Keep remote work, farm jobs
-and MCP clients restricted to trusted parties.
+## Verify the download first
 
-## Download checks
+Use the [release page](https://github.com/wink-/baku/releases/latest) for this community fork.
+From HIP RT 2 onward our release process uses GitHub immutable releases.
+With a recent GitHub CLI, verify the exact ZIP you downloaded before extracting.
+For the kit, append `-kit` before `.zip`.
 
-Compare the exact ZIP's SHA-256 to a trusted record before extracting or
-running any bundled scripts. A colocated checksum catches corruption.
-Someone who can change both the ZIP and its checksum can replace both.
-The HIP RT 1 launcher and modified library are unsigned. Windows signatures
-on the upstream CLI and daemon cover those files only. Extract into a fresh
-directory. Keep application files separate from imported project content.
-Never disable Windows protections to run a download.
+```powershell
+gh release verify v0.7.5-hiprt.2 --repo wink-/baku
+gh release verify-asset v0.7.5-hiprt.2 .\baku-0.7.5-hiprt.2-windows-x64.zip --repo wink-/baku
+```
 
-## Status of v0.7.5-hiprt.1
+If verification fails, stop. A SHA-256 comparison with an independent trusted record
+also detects altered files. A checksum hosted beside a download is only as reliable
+as the account publishing both.
 
-The Windows dependency graph for this tag includes versions covered by
-[RustSec advisories for serde_json](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
-and [heapless](https://rustsec.org/advisories/RUSTSEC-2026-0574.html).
-A dependency match alone does not establish that a particular operation
-in Baku reaches affected code. Use trusted local inputs. Changes to source
-and lockfiles only reach installed users after a rebuilt release.
+## What Windows will show
+
+**This fork uses a self-signed community certificate.** It is not a publicly
+trusted Windows publisher. Windows may warn that the publisher is unknown.
+Do not install the certificate in Trusted Roots or disable Windows protections.
+The project's SHA-256 certificate fingerprint is
+
+```text
+45B4589B63A59EC5F0C4A79CBAEB09F4222B5212B0EDC3E041691C2DAA03C4C4
+```
+
+The project signs and timestamps the rebuilt CLI, daemon, Baku library, USD library,
+KTX bridge, media shim and kit launcher. Third-party dependencies retain their
+own signatures, where available. The PowerShell scripts are covered by the
+release archive verification. The release workflow checks each signed file
+against the published certificate and checks the timestamp separately. A
+matching signature identifies the project key. It cannot certify that code is safe.
+
+## Running Baku
+
+Use a standard user account, a private writable runtime and a separate working
+directory for each project. Review scripts, extensions and project files.
+A Psychoscript `--root` limits script file operations. The native loaders, GPU
+driver and local account remain part of the trust boundary. Keep remote
+jobs, MCP clients and unfamiliar media away from credentials and private projects.
+
+Use HIP RT 2 or later for the updated Windows dependency graph. HIP RT 1 used
+earlier Rust dependencies covered by [serde_json](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
+and [heapless](https://rustsec.org/advisories/RUSTSEC-2026-0574.html) advisories.
+A version match by itself does not demonstrate exploitability.
 
 ## Reporting
 
-Keep private project files, credentials and sensitive reproduction details
-out of public issues. If the repository's Security tab offers private
-reporting, use it. Otherwise request a private contact in a public issue
-without including the details. Ordinary GPU compatibility reports can
-include the card model, driver, Windows version and redacted probe result.
+Please [report security issues privately](https://github.com/wink-/baku/security/advisories/new).
+Include the build, operating system and a redacted description. Never send
+private projects or credentials. Use [public issues](https://github.com/wink-/baku/issues)
+for ordinary GPU compatibility reports.

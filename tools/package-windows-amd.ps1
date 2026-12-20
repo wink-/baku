@@ -43,7 +43,7 @@ $licenses = Join-Path $stage 'lib/license/blender'
 tar.exe -xf $BlenderZip -C $licenses --strip-components 2 'blender-5.3.0-windows-x64/license'
 if (!(Test-Path -LiteralPath "$licenses/spdx/GPL-3.0-or-later.txt")) { throw 'Blender notices missing.' }
 Copy-Item -LiteralPath "$root/HIPRT.md" -Destination "$stage/README.md"
-Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1" -Destination $stage
+Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1","$PSScriptRoot/check-radeon.ps1" -Destination $stage
 [ordered]@{
     version = $version
     source = "https://github.com/wink-/baku/tree/$commit"

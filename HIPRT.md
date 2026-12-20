@@ -11,7 +11,7 @@ to run it.
 Get the ZIP and `SHA256SUMS` from the [Windows release](https://github.com/wink-/baku/releases/latest).
 Before extracting, compare `Get-FileHash -Algorithm SHA256 .\baku-*.zip` with
 the digest for the exact file. Read [the security notes](SECURITY.md) for
-the limits of this check. These are unsigned community builds. The release page's
+the limits of this check. The community certificate is self-signed. The release page's
 automatic source archives contain source code only.
 
 | Package | How to use it |
@@ -32,7 +32,7 @@ $exe = if (Test-Path .\bin\ba.exe) { (Resolve-Path .\bin\ba.exe).Path } else { "
 & $exe describe render.frame
 ```
 
-The CLI still identifies itself as Baku 0.7.5. The fork lives in `baku.dll`.
+The rebuilt CLI reports `0.7.5-hiprt.2` and a short source commit.
 The user launcher at `$HOME\.local\bin\ba.exe` runs the engine in
 `$env:LOCALAPPDATA\Programs\Baku-HIPRT` with the caller's directory and
 standard streams. Point an MCP client's command at that launcher and use
@@ -67,6 +67,9 @@ finished to free GPU memory. The default runtime is `$HOME\.baku`. Keep
 
 ## Check the GPU
 
+For both probes and a concise driver report, use `pwsh -File .\check-radeon.ps1` from the portable folder or extracted kit after installation. It writes `radeon.json` in a fresh temporary folder. Review the summary before sharing it.
+
+
 The launcher defaults `BAKU_HIPRT` to `1` for its child process. Cycles still
 checks device capabilities. A portable invocation of `bin\ba.exe` uses Cycles
 preferences unless you set the variable yourself. For a comparison, set
@@ -97,7 +100,7 @@ was tested directly, on driver 26.12.1.
 
 ## Install the offline kit on another PC
 
-The kit is an unsigned community build. Compare its SHA-256 with the
+The kit uses the community signing key. Compare its SHA-256 with the
 corresponding entry in `SHA256SUMS`. The bundled manifest checks file integrity.
 Extract the outer ZIP into a new directory. From that directory run
 
@@ -127,7 +130,7 @@ The kit contains a Git bundle with the fork history, the base tag and the
 launcher source. From the extracted kit, with Git installed, run
 
 ```powershell
-git clone --branch codex/windows-amd .\baku.bundle .\baku-source
+git clone .\baku.bundle .\baku-source
 git -C .\baku-source rev-parse HEAD
 (Get-Content -Raw .\hiprt.json | ConvertFrom-Json).commit
 ```

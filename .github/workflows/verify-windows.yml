@@ -1,0 +1,49 @@
+name: Verify published Radeon release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'wink-/baku' && startsWith(github.ref, 'refs/tags/v0.7.5-hiprt.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify immutable GitHub assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$GITHUB_REF_NAME" --dir incoming
+          for f in incoming/*.zip incoming/SHA256SUMS; do
+            for delay in 1 5 15 30; do
+              if gh release verify-asset "$GITHUB_REF_NAME" "$f"; then break; fi
+              sleep "$delay"
+            done
+            gh release verify-asset "$GITHUB_REF_NAME" "$f"
+          done
+      - name: Check Windows signatures, timestamps, dependencies, and source identity
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o verifier.tar.gz https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16-linux-amd64.tar.gz
+          echo "109c711ac07fc2ce1e3756d6247d92bbf23e55c4aa809a4b34cca3c4f2913fc6  verifier.tar.gz" | sha256sum --check
+          mkdir verifier
+          tar -xzf verifier.tar.gz -C verifier --strip-components=1
+          python3 tools/verify-windows-amd.py incoming --version "${GITHUB_REF_NAME#v}" --out verified --osslsigncode ./verifier/osslsigncode
+      - name: Attest the verification result for each Windows binary
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: 'verified/*'
+          predicate-type: https://github.com/wink-/baku/attestations/windows-signature-check/v1
+          predicate: '{"authenticode":true,"rfc3161":true,"publisher":"wink- Baku Windows Community Signing","publiclyTrusted":false}'

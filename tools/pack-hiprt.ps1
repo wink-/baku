@@ -32,7 +32,7 @@ Push-Location -LiteralPath $work
 try {
     cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe "$PSScriptRoot/hiprt-launcher.cpp" /link /Brepro
     & "$PSScriptRoot/sign-hiprt.ps1" -Launcher "$work/hiprt-launcher.exe"
-    Copy-Item -LiteralPath 'hiprt-launcher.exe',"$PSScriptRoot/install-hiprt.ps1","$PSScriptRoot/test-windows-hip.ps1",
+    Copy-Item -LiteralPath 'hiprt-launcher.exe',"$PSScriptRoot/install-hiprt.ps1","$PSScriptRoot/test-windows-hip.ps1","$PSScriptRoot/check-radeon.ps1",
         "$repo/LICENSE","$repo/SECURITY.md","$repo/WINDOWS-SOURCES.md","$repo/examples/espresso.js" -Destination $kit
     Copy-Item -LiteralPath "$repo/HIPRT.md" -Destination "$kit/README.md"
     Copy-Item -LiteralPath $source -Destination "$kit/baku-hiprt.zip"

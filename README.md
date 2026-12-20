@@ -7,6 +7,9 @@
 
 ## Baku for Windows · AMD Radeon
 
+**HIP RT 2** includes rebuilt Rust programs, timestamped project signatures and automated checks.
+The community certificate is self-signed. Verify the [immutable release](SECURITY.md) before running it.
+
 Run headless Blender and [Psychoscript](https://github.com/anomalyco/psychoscript)
 on Windows x64 with Cycles HIP and optional hardware ray tracing. This is a
 community fork of [anomalyco/baku](https://github.com/anomalyco/baku).
@@ -28,7 +31,7 @@ $env:BAKU_HIPRT = '1'
 
 The [example](examples/espresso.js) writes an editable Blender scene and a PNG.
 The RX 6600 XT passed both standard HIP and hardware traversal checks. Other
-cards need their own [paired test](HIPRT.md#check-the-gpu). Please include the
+cards need their own [paired test](HIPRT.md#check-the-gpu). In the portable folder, run `pwsh -File .\check-radeon.ps1`. Please include the
 GPU, driver, Windows version and test result in [bug reports](https://github.com/wink-/baku/issues).
 
 ## Upstream Baku

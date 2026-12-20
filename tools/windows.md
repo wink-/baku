@@ -106,7 +106,7 @@ $env:RELEASE_VERSION = '0.7.5-hiprt.2'  # example candidate version
 .\tools\release-build.ps1 .\dist
 ```
 
-For signing, run with `-StageOnly`, sign `ba.exe`, `ba-daemon.exe` and `baku.dll` under
+For signing, run with `-StageOnly`, run `tools/sign-hiprt.ps1 -Stage` on
 `dist\stage\baku-<version>-windows-x64\bin`, then run with `-Pack`. The resulting
 `baku-<version>-windows-x64.zip` is portable. Unpack it and run `bin\ba.exe` directly
 for a local build.

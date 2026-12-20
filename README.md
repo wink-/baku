@@ -11,9 +11,13 @@ No add-on, no arbitrary Python: agents get a confined language, exact rollback a
 
 Runs on Linux x86_64, macOS Apple silicon, and Windows x64.
 
+**Windows Radeon fork** · [Install the standalone HIP RT kit, render an example or use MCP](HIPRT.md).
+See [Build and verify HIP RT](tools/windows.md#verify-radeon-hardware-ray-tracing)
+for the paired GPU tests. The installer below downloads the official upstream release.
+
 [Read-only session RPC](SESSION-WATCH.md): discover sessions, stream evaluated scene changes, and request previews locally or over paired iroh connections.
 
-## Install
+## Install upstream Baku
 
 ```sh
 curl -fsSL https://anoma.ly/release/baku/cli/stable/install | sh

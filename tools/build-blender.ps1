@@ -271,6 +271,15 @@ if (Test-Path "$src\source\creator\ba_shim.h") {
 } else {
     Invoke-Checked git @('-C', $src, 'apply', $patch)
 }
+# Keep the original shim ABI hash. Verify the worker patch separately.
+$rtPatch = Join-Path $PSScriptRoot '../patches/windows-hiprt.patch'
+if (!(Select-String -LiteralPath "$src/intern/cycles/device/hiprt/queue.cpp" -SimpleMatch 'BAKU_HIPRT_DISPATCH' -Quiet)) {
+    Invoke-Checked git @('-C', $src, 'apply', $rtPatch)
+}
+Invoke-Checked git @('-C', $src, 'apply', '--reverse', '--check', $rtPatch)
+if (!(Select-String -LiteralPath "$src/intern/cycles/device/hiprt/queue.cpp" -SimpleMatch 'BAKU_HIPRT_DISPATCH' -Quiet)) {
+    throw 'Worker patch was skipped. Check GIT_CEILING_DIRECTORIES.'
+}
 
 # Blender's stock usd_ms.dll links python313.dll and exports boost::python. WITH_PYTHON=OFF must not
 # ship that, so build the Python-free OpenUSD overlay with tools/build-usd-nopy.ps1 and link against
@@ -335,7 +344,7 @@ $configure = @(
     '-DWITH_PYTHON=OFF', '-DWITH_PYTHON_INSTALL=OFF', '-DWITH_CYCLES=ON',
     '-DWITH_MOD_FLUID=ON', '-DWITH_FREESTYLE=ON', '-DWITH_USD=ON', '-DWITH_HYDRA=OFF',
     '-DWITH_DRACO=OFF', '-DWITH_MESHOPTIMIZER=OFF', '-DWITH_KTX=ON',
-    '-DWITH_CYCLES_DEVICE_HIP=ON', '-DWITH_CYCLES_HIP_BINARIES=OFF', '-DWITH_CYCLES_DEVICE_HIPRT=OFF',
+    '-DWITH_CYCLES_DEVICE_HIP=ON', '-DWITH_CYCLES_HIP_BINARIES=OFF', '-DWITH_CYCLES_DEVICE_HIPRT=ON',
     '-DWITH_CYCLES_DEVICE_ONEAPI=OFF', '-DWITH_XR_OPENXR=OFF',
     '-DWITH_SDL=OFF', '-DWITH_BLENDER_THUMBNAILER=OFF', '-DWITH_CPU_CHECK=OFF',
     '-DWITH_VULKAN_BACKEND=ON', '-DWITH_OPENGL_BACKEND=OFF',
@@ -395,8 +404,9 @@ foreach ($templates in @("$prefix\usd\usd\resources\codegenTemplates", "$prefix\
     if (Test-Path -LiteralPath $templates) { Remove-Item -LiteralPath $templates -Recurse -Force }
 }
 
-# Keep the verified stock build for parity tests; install only its CUDA, OptiX and HIP kernels.
-$patterns = 'kernel_sm_*.cubin.zst','kernel_compute_*.ptx.zst','kernel_optix*.ptx.zst','kernel_gfx*.fatbin.zst'
+# Use the same HIP RT runtime and precompiled device kernels as Blender 5.3.
+if (!(Test-Path -LiteralPath "$prefix/hiprt0200564.dll")) { throw 'Missing HIP RT runtime' }
+$patterns = 'kernel_sm_*.cubin.zst','kernel_compute_*.ptx.zst','kernel_optix*.ptx.zst','kernel_gfx*.fatbin.zst','kernel_rt_gfx*.hipfb.zst'
 $relative = '5.3/scripts/addons_core/cycles/lib'
 $portable = Location-Or $env:PORTABLE_BLENDER_DIR "$root\blender-portable"
 if (!$env:PORTABLE_BLENDER_DIR -and !(Test-Path "$portable/blender.exe")) {

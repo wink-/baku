@@ -1,0 +1,54 @@
+diff --git a/intern/cycles/blender/device.cpp b/intern/cycles/blender/device.cpp
+index 7148d00..be44b2d 100644
+--- a/intern/cycles/blender/device.cpp
++++ b/intern/cycles/blender/device.cpp
+@@ -4,2 +4,4 @@
+
++#include <cstdlib>
++
+ #include "blender/device.h"
+@@ -58,4 +60,9 @@ static void adjust_device_info_from_preferences(DeviceInfo &info, blender::Point
+
+-  if (info.type == DEVICE_HIP && !get_boolean(cpreferences, "use_hiprt")) {
+-    info.use_hardware_raytracing = false;
++  if (info.type == DEVICE_HIP) {
++    /* The render worker has its own preferences. Preserve the hardware check. */
++    const char *rt = std::getenv("BAKU_HIPRT");
++    const bool requested = rt && (STREQ(rt, "0") || STREQ(rt, "1")) ?
++                               STREQ(rt, "1") :
++                               get_boolean(cpreferences, "use_hiprt");
++    info.use_hardware_raytracing &= requested;
+   }
+diff --git a/intern/cycles/device/hiprt/queue.cpp b/intern/cycles/device/hiprt/queue.cpp
+index 703a925..bf21072 100644
+--- a/intern/cycles/device/hiprt/queue.cpp
++++ b/intern/cycles/device/hiprt/queue.cpp
+@@ -6,2 +6,5 @@
+
++#  include <cstdio>
++#  include <cstdlib>
++
+ #  include "device/hiprt/queue.h"
+@@ -101,2 +104,14 @@ bool HIPRTDeviceQueue::enqueue(DeviceKernel kernel,
+
++  /* Report a successful intersection launch once per queue. */
++  if (!reported_trace_ && kernel == DEVICE_KERNEL_INTEGRATOR_INTERSECT_CLOSEST &&
++      work_size > 0 && !hiprt_device_->have_error()) {
++    reported_trace_ = true;
++    const char *trace = std::getenv("BAKU_HIPRT_TRACE");
++    if (trace && trace[0] == '1') {
++      const std::string arch = hipDeviceArch(hiprt_device_->hipDevId);
++      std::fprintf(stderr, "BAKU_HIPRT_DISPATCH %s %d\n", arch.c_str(), work_size);
++      std::fflush(stderr);
++    }
++  }
++
+   return !(hiprt_device_->have_error());
+diff --git a/intern/cycles/device/hiprt/queue.h b/intern/cycles/device/hiprt/queue.h
+index 9a8a8dc..cb4ad1e 100644
+--- a/intern/cycles/device/hiprt/queue.h
++++ b/intern/cycles/device/hiprt/queue.h
+@@ -29,2 +29,3 @@ class HIPRTDeviceQueue : public HIPDeviceQueue {
+   HIPRTDevice *hiprt_device_;
++  bool reported_trace_ = false;
+ };

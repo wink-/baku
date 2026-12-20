@@ -537,6 +537,21 @@ if ($materialXNeedsStub) {
     New-Item -ItemType Directory -Force -Path $MaterialXRoot | Out-Null
     foreach ($child in (Get-ChildItem -LiteralPath $blenderMaterialX.FullName -Force)) {
         if ($child.Name -ieq 'resources') { continue }
+        # Blender installs this directory. CMake would try to recreate a
+        # junction as a symbolic link, which requires privileges on Windows.
+        if ($child.Name -ieq 'libraries') {
+            $dest = Join-Path $MaterialXRoot $child.Name
+            $existing = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+            if ($existing -and $existing.LinkType) {
+                if ($existing.LinkType -ne 'Junction' -or @($existing.Target)[0] -ne $child.FullName) {
+                    Stop-Build "Unexpected MaterialX link at $dest"
+                }
+                # Remove only the matching junction, never its contents.
+                [IO.Directory]::Delete($dest)
+            }
+            Copy-Item -LiteralPath $child.FullName -Destination $MaterialXRoot -Recurse -Force
+            continue
+        }
         Set-OverlayLink (Join-Path $MaterialXRoot $child.Name) $child.FullName
     }
     $resources = Join-Path $MaterialXRoot 'resources'

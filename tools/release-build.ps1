@@ -292,8 +292,13 @@ function Test-Package([string] $Package, [string] $Version) {
     }
 
     $kernels = [IO.Path]::Combine($Package, 'lib', '5.3', 'scripts', 'addons_core', 'cycles', 'lib')
+    if (!(Test-Path -LiteralPath "$bin/hiprt0200564.dll" -PathType Leaf)) { $bad.Add('missing HIP RT runtime') }
+    foreach ($gpu in (Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File)) {
+        $rt = $gpu.Name.Replace('kernel_', 'kernel_rt_').Replace('.fatbin.', '.hipfb.')
+        if (!(Test-Path -LiteralPath "$kernels/$rt" -PathType Leaf)) { $bad.Add("missing $rt") }
+    }
     $kernelCount = 0
-    foreach ($pattern in @('kernel_sm_*.cubin.zst', 'kernel_compute_*.ptx.zst', 'kernel_optix*.ptx.zst', 'kernel_gfx*.fatbin.zst')) {
+    foreach ($pattern in @('kernel_sm_*.cubin.zst', 'kernel_compute_*.ptx.zst', 'kernel_optix*.ptx.zst', 'kernel_gfx*.fatbin.zst', 'kernel_rt_gfx*.hipfb.zst')) {
         $found = @(Get-ChildItem -LiteralPath $kernels -Filter $pattern -File -ErrorAction SilentlyContinue)
         if ($found.Count -eq 0) {
             $bad.Add("no Cycles kernels $pattern in lib/5.3/scripts/addons_core/cycles/lib")

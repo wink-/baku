@@ -1,5 +1,5 @@
 #requires -Version 7.3
-# Build release assets locally. This script never publishes or signs them.
+# Build release assets locally from the signed engine. The kit signs its launcher.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Engine,
@@ -28,6 +28,7 @@ foreach ($file in 'bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/hiprt0200
 }
 # Verify the actual CLI and daemon, not just the checkout used for packaging.
 # Only run this packager on a trusted local build, never on a downloaded kit.
+& "$PSScriptRoot/sign-hiprt.ps1" -Stage $stage -CheckOnly
 & "$PSScriptRoot/test-windows-build.ps1" -Bin "$stage/bin" -Version $Version -Commit $commit
 $kernels = "$stage/lib/5.3/scripts/addons_core/cycles/lib"
 $arches = @(Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File | ForEach-Object {
@@ -49,11 +50,12 @@ Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/W
     base = '96647733b5438ff77f45c22152ed730d3c9187bf'
     engine = $Sha256.ToLowerInvariant()
     cargoLock = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash.ToLowerInvariant()
+    signerSHA256 = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim()
     amdKernels = $arches
 } | ConvertTo-Json | Set-Content -LiteralPath "$stage/build.json"
 $portable = Join-Path $dir "$name.zip"
 $kit = Join-Path $dir "$name-kit.zip"
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, 'Fastest', $false)
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, 'Optimal', $false)
 $hash = (Get-FileHash -LiteralPath $portable).Hash.ToLowerInvariant()
 & "$PSScriptRoot/pack-hiprt.ps1" -Archive $portable -Sha256 $hash -Out $kit
 @("$hash  $name.zip", (Get-Content -LiteralPath "$kit.sha256")) | Set-Content -LiteralPath "$dir/SHA256SUMS" -Encoding ascii

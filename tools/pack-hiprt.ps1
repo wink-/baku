@@ -31,6 +31,7 @@ $kit = Join-Path $work 'kit'
 Push-Location -LiteralPath $work
 try {
     cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe "$PSScriptRoot/hiprt-launcher.cpp" /link /Brepro
+    & "$PSScriptRoot/sign-hiprt.ps1" -Launcher "$work/hiprt-launcher.exe"
     Copy-Item -LiteralPath 'hiprt-launcher.exe',"$PSScriptRoot/install-hiprt.ps1","$PSScriptRoot/test-windows-hip.ps1",
         "$repo/LICENSE","$repo/SECURITY.md","$repo/WINDOWS-SOURCES.md","$repo/examples/espresso.js" -Destination $kit
     Copy-Item -LiteralPath "$repo/HIPRT.md" -Destination "$kit/README.md"
@@ -41,6 +42,7 @@ try {
         commit = $commit
         branch = $branch
         archive = $Sha256.ToLowerInvariant()
+        signerSHA256 = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim()
         launcher = (Get-FileHash -LiteralPath "$kit/hiprt-launcher.exe").Hash.ToLowerInvariant()
         bundle = (Get-FileHash -LiteralPath "$kit/baku.bundle").Hash.ToLowerInvariant()
     } | ConvertTo-Json | Set-Content -LiteralPath "$kit/hiprt.json"

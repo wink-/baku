@@ -1,0 +1,48 @@
+name: Windows AMD checks
+on:
+  push:
+    branches: [codex/windows-amd, codex/windows-release-hardening]
+  pull_request:
+    branches: [codex/windows-amd]
+  schedule:
+    - cron: '27 8 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows security and tests
+    if: github.repository == 'wink-/baku'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Select Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup override set 1.99.1
+          rustc --version
+      - name: Audit the locked Windows dependency graph
+        run: python tools/audit-windows.py
+      - name: Check PowerShell syntax and build launcher with warnings as errors
+        shell: pwsh
+        run: |
+          Get-ChildItem tools -Filter *.ps1 | ForEach-Object {
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { throw "$($_.Name) $errors" }
+          }
+          . ./tools/msvc.ps1
+          cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe tools/hiprt-launcher.cpp /link /Brepro
+      - name: Test MCP and protocol handling
+        run: cargo test --locked -p ba-mcp -p ba-protocol --lib
+      - name: Test farm ticket compatibility
+        run: cargo test --locked -p ba-farm --lib ticket

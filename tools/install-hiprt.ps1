@@ -58,6 +58,12 @@ try {
     $launcherLock = [IO.File]::OpenRead($launcher)
     Assert-PackageFile $launcher $manifest.launcher
     Assert-PackageFile $archive $manifest.archive
+    $signature = Get-AuthenticodeSignature -LiteralPath $launcher
+    if (!$signature.SignerCertificate -or !$signature.TimeStamperCertificate -or
+        $signature.Status -notin 'Valid','UnknownError','NotTrusted' -or
+        $signature.SignerCertificate.GetCertHashString('SHA256') -ne $manifest.signerSHA256) {
+        throw 'Unexpected kit launcher signer or missing timestamp.'
+    }
     foreach ($path in (Split-Path $bin -Parent), $bin, $command, (Split-Path $prefix -Parent), $prefix) {
         Assert-RegularPath $path
     }

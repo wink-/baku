@@ -107,10 +107,10 @@ $env:RELEASE_VERSION = "$($pin.tag.Substring(1))-hiprt.1"  # select an unused re
 .\tools\release-build.ps1 .\dist
 ```
 
-For signing, run with `-StageOnly`, run `tools/sign-hiprt.ps1 -Stage` on
-`dist\stage\baku-<version>-windows-x64\bin`, then run with `-Pack`. The resulting
-`baku-<version>-windows-x64.zip` is portable. Unpack it and run `bin\ba.exe` directly
-for a local build.
+For a signed release, use [the release checklist](../MAINTENANCE.md). The
+`-Stage` argument to `tools/sign-hiprt.ps1` takes the whole staged directory
+(`dist\stage\baku-<version>-windows-x64`). It must contain `bin` and `lib`.
+For a local build, unpack the portable ZIP and run `bin\ba.exe` directly.
 
 For AMD packaging use the same version in `package-windows-amd.ps1` and
 the engine built from this exact clean checkout. The packager runs the

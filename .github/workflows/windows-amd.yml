@@ -32,6 +32,11 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.candidate || github.sha }}
+          fetch-depth: 0
+      - name: Require the pinned upstream commit in candidate history
+        run: |
+          $pin = .\tools\radeon-base.ps1
+          .\tools\radeon-base.ps1 -Version "$($pin.tag.Substring(1))-hiprt.1"
       - name: Check maintenance behavior with offline Git fixtures
         run: python -B tools/test_radeon_sync.py
       - name: Select Rust toolchain

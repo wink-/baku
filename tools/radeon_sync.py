@@ -130,7 +130,9 @@ def propose(tag, sha, head, tree, summary):
     body = (summary + "\n\nCandidate `" + tag + "-hiprt.1`. Keep the upstream parent when merging.\n\n"
             "- [ ] Review upstream and Windows patches, signing scripts and dependency changes.\n"
             "- [ ] Approve the PR checks if prompted. Confirm Windows security and tests pass.\n"
-            "- [ ] Build locally and compare HIP and HIP RT on the RX 6600 XT.\n"
+            "- [ ] After review, stage `" + tag + "-hiprt.1` with "
+            "`.\\tools\\prepare-radeon.ps1 -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
+            "and compare HIP and HIP RT on the RX 6600 XT.\n"
             "- [ ] Follow [the release checklist](https://github.com/wink-/baku/blob/codex/windows-amd/MAINTENANCE.md) "
             "and repeat the GPU checks on the exact release commit before signing.")
     url = run("gh", "pr", "create", "--repo", FORK, "--base", MAIN, "--head", branch, "--draft",

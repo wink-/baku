@@ -7,7 +7,7 @@
 
 ## Baku for Windows · AMD Radeon
 
-**HIP RT 2** includes rebuilt Rust programs, timestamped project signatures and automated checks.
+Since **HIP RT 2**, Windows releases include timestamped project signatures and automated checks.
 The community certificate is self-signed. Verify the [immutable release](SECURITY.md) before running it.
 
 Run headless Blender and [Psychoscript](https://github.com/anomalyco/psychoscript)

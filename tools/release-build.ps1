@@ -15,7 +15,9 @@ RELEASE_VERSION (BAKU_VERSION), and packs them with the lib as one prefix:
   skills/baku/                    the agent skill (.opencode/skills/baku), which the README's
                                   setup has agents copy
 
-into <out>/baku-<version>-windows-x64.zip.
+into <out>/baku-<version>-windows-x64.zip. Optional -Variant radeon or gfx1032 uses
+the compact profile, includes both HIP modes and appends the variant to the name.
+Use the same -Variant for -StageOnly and -Pack. Requires Python 3.10+ at build time.
 
 It refuses the package when a required file, the skill, the vendored ufbx license or the
 USD/MaterialX trees are missing, when a PE file in bin/ is not x64, when an executable's transitive
@@ -91,7 +93,10 @@ param(
 
     [switch] $Pack,
 
-    [switch] $VerifyGates
+    [switch] $VerifyGates,
+
+    [ValidateSet('full','radeon','gfx1032')]
+    [string] $Variant = 'full'
 )
 
 Set-StrictMode -Version Latest
@@ -262,6 +267,11 @@ function Get-PayloadFindings([string] $Package, [System.Collections.Generic.List
 
 # ---- Verification -----------------------------------------------------------------------------
 
+function Get-AmdKernels([string] $Directory) {
+    Get-ChildItem -LiteralPath $Directory -File -Filter 'kernel_gfx*.fatbin.zst' |
+        ForEach-Object { $_.Name -replace '^kernel_|\.fatbin\.zst$','' } | Sort-Object
+}
+
 # The gates: required files and the skill, the vendored ufbx license, Cycles kernels, the transitive
 # imports of ba.exe and ba-daemon.exe (present in bin/ or on Windows, never a path, and the MSVC
 # runtime app-local), the Python-free gate over the whole package, and the version both binaries
@@ -274,6 +284,9 @@ function Test-Package([string] $Package, [string] $Version) {
 
     foreach ($relative in @('LICENSE', 'bin/ba.exe', 'bin/ba-daemon.exe', 'bin/baku.dll',
             'bin/usd_ms.dll', 'bin/bf_intern_ktx_bridge.dll',
+            'lib/license/iroh-blobs-LICENSE-MIT.txt', 'lib/license/iroh-blobs-LICENSE-APACHE.txt',
+            'lib/license/iroh-tickets-LICENSE-MIT.txt', 'lib/license/iroh-tickets-LICENSE-APACHE.txt',
+            'bin/OpenImageDenoise_device_hip.dll', 'bin/OpenImageDenoise_device_cpu.dll',
             'lib/license/ufbx-write-LICENSE.txt', 'skills/baku/SKILL.md')) {
         if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($Package, $relative)) -PathType Leaf)) {
             $bad.Add("no $relative")
@@ -293,17 +306,19 @@ function Test-Package([string] $Package, [string] $Version) {
 
     $kernels = [IO.Path]::Combine($Package, 'lib', '5.3', 'scripts', 'addons_core', 'cycles', 'lib')
     if (!(Test-Path -LiteralPath "$bin/hiprt0200564.dll" -PathType Leaf)) { $bad.Add('missing HIP RT runtime') }
-    foreach ($gpu in (Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File)) {
-        $rt = $gpu.Name.Replace('kernel_', 'kernel_rt_').Replace('.fatbin.', '.hipfb.')
-        if (!(Test-Path -LiteralPath "$kernels/$rt" -PathType Leaf)) { $bad.Add("missing $rt") }
-    }
-    $kernelCount = 0
-    foreach ($pattern in @('kernel_sm_*.cubin.zst', 'kernel_compute_*.ptx.zst', 'kernel_optix*.ptx.zst', 'kernel_gfx*.fatbin.zst', 'kernel_rt_gfx*.hipfb.zst')) {
-        $found = @(Get-ChildItem -LiteralPath $kernels -Filter $pattern -File -ErrorAction SilentlyContinue)
-        if ($found.Count -eq 0) {
-            $bad.Add("no Cycles kernels $pattern in lib/5.3/scripts/addons_core/cycles/lib")
+    & python -I "$PSScriptRoot/windows_kernels.py" --check $kernels --variant $Variant --library "$bin/baku.dll"
+    if ($LASTEXITCODE) { Stop-Build 'Windows kernel verification failed' }
+    $kernelCount = @(Get-ChildItem -LiteralPath $kernels -File).Count
+    if ($Variant -ne 'full') {
+        foreach ($file in 'lib/license/blender/spdx/GPL-3.0-or-later.txt','lib/license/blender/licenses.json',
+                'lib/license/blender/license.md','WINDOWS-SOURCES.md','README.md','check-radeon.ps1','test-windows-hip.ps1') {
+            if (!(Test-Path -LiteralPath "$Package/$file" -PathType Leaf)) { $bad.Add("no $file") }
         }
-        $kernelCount += $found.Count
+        $meta = Get-Content -Raw -LiteralPath "$Package/build.json" | ConvertFrom-Json
+        if ($meta.variant -cne $Variant -or $meta.version -cne $Version -or
+                (($meta.amdKernels -join ',') -cne ((Get-AmdKernels $kernels) -join ','))) {
+            $bad.Add('incorrect compact package metadata')
+        }
     }
 
     # MSVC reports both regular and delay-load imports. Check every shipped binary
@@ -352,7 +367,7 @@ function Test-Package([string] $Package, [string] $Version) {
     Write-Output ("Checked {0} PE files in bin/: x64, imports resolve to bin/ or Windows (optional nvcuda.dll, amdhip64_7.dll and ze_loader.dll from GPU drivers), none absolute." -f $checked)
     Write-Output ("Cycles kernels: {0} files in lib/5.3/scripts/addons_core/cycles/lib." -f $kernelCount)
     Write-Output ("No CPython: {0} PE files inspected in the package; baku.dll, usd_ms.dll and bf_intern_ktx_bridge.dll are PE images beside each other with their ABI exports; no python3*.dll import, no CPython/boost::python export, no .py/.pyc/.pyo/5.3\python/__pycache__." -f $peChecked)
-    Write-Output "Vendored licenses: lib/license/ufbx-write-LICENSE.txt."
+    Write-Output "Checked vendored ufbx, iroh-blobs and iroh-tickets notices in lib/license."
 
     # The packed binaries, with only the system directories on PATH: the loader must find baku.dll
     # and its dependencies in bin/ itself. ba-daemon --help loads baku.dll but starts nothing.
@@ -368,6 +383,13 @@ function Test-Package([string] $Package, [string] $Version) {
     }
     if ($reported -ne "ba $Version" -and -not $reported.StartsWith("ba $Version ")) {
         Stop-Build "ba --version says '$reported', not ba $Version"
+    }
+    if ($Variant -ne 'full') {
+        $stamp = [regex]::Match($reported, '^ba \S+ \(([0-9a-f]{7,40}) ')
+        if (!$stamp.Success -or $meta.commit -cnotmatch '^[0-9a-f]{40}$' -or
+                !$meta.commit.StartsWith($stamp.Groups[1].Value)) {
+            Stop-Build "Expected a clean compact build from $($meta.commit). Found $reported"
+        }
     }
     $daemonFirst = ($daemon -split "`r?`n")[0]
     if ($daemonFirst -ne "ba-daemon $Version") {
@@ -509,16 +531,23 @@ function New-Archive([string] $Package, [string] $Out) {
 
     $name = Split-Path -Leaf $Package
     $archive = [IO.Path]::Combine($Out, "$name.zip")
+    if ($Variant -ne 'full' -and (Test-Path -LiteralPath $archive)) {
+        Stop-Build "Choose a fresh compact output path. Already exists: $archive"
+    }
     if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
 
     $files = @(Get-ChildItem -LiteralPath $Package -Recurse -File -Force |
         Sort-Object -Property FullName)
+    $level = [IO.Compression.CompressionLevel]::Optimal
+    if ($Variant -ne 'full' -and [Enum]::GetNames([IO.Compression.CompressionLevel]) -contains 'SmallestSize') {
+        $level = [IO.Compression.CompressionLevel]::SmallestSize
+    }
     $zip = [IO.Compression.ZipFile]::Open($archive, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($file in $files) {
             $relative = $file.FullName.Substring($Package.Length + 1).Replace('\', '/')
             [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $zip, $file.FullName, $relative, [IO.Compression.CompressionLevel]::Optimal)
+                $zip, $file.FullName, $relative, $level)
         }
     } finally {
         $zip.Dispose()
@@ -570,7 +599,10 @@ $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 $root = Split-Path -Parent $PSScriptRoot
+$Variant = $Variant.ToLowerInvariant()
+$profile = if ($Variant -eq 'full') { 'release' } else { 'compact' }
 $name = "baku-$Version-$Platform"
+if ($Variant -ne 'full') { $name += "-$Variant" }
 $stage = [IO.Path]::Combine($Out, 'stage', $name)
 $temporary = $null
 
@@ -616,7 +648,7 @@ try {
             # links the same lib this run stages (build.rs reads BAKU_LIB_DIR).
             $env:BAKU_VERSION = $Version
             $env:BAKU_LIB_DIR = $LibDir
-            & cargo build --release --locked -p ba-cli -p ba-daemon
+            & cargo build --profile $profile --locked -p ba-cli -p ba-daemon
             if ($LASTEXITCODE -ne 0) { Stop-Build "cargo build failed (exit $LASTEXITCODE)" }
         } finally {
             Pop-Location
@@ -628,7 +660,7 @@ try {
         if (-not [IO.Path]::IsPathRooted($targetRoot)) {
             $targetRoot = [IO.Path]::Combine($root, $targetRoot)
         }
-        $target = [IO.Path]::Combine($targetRoot, 'release')
+        $target = [IO.Path]::Combine($targetRoot, $profile)
         foreach ($exe in @('ba.exe', 'ba-daemon.exe')) {
             if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($target, $exe)) -PathType Leaf)) {
                 Stop-Build "cargo built no $exe in $target"
@@ -642,6 +674,9 @@ try {
         New-Item -ItemType Directory -Force -Path $stageParent | Out-Null
 
         $package = [IO.Path]::Combine($stageParent, $name)
+        if ($Variant -ne 'full' -and (Test-Path -LiteralPath $package)) {
+            Stop-Build "Choose a fresh compact stage. Already exists: $package"
+        }
         if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
         foreach ($dir in @('bin', 'lib', 'skills')) {
             New-Item -ItemType Directory -Force -Path ([IO.Path]::Combine($package, $dir)) | Out-Null
@@ -653,7 +688,17 @@ try {
         }
         # baku.dll and Blender's runtime DLLs, all flat beside the executable as the loader needs,
         # with the USD and MaterialX trees the DLLs load from the same directory.
-        Get-ChildItem -LiteralPath $LibDir -File -Filter '*.dll' | ForEach-Object {
+        # Omit only known optional DLLs in the copy. Test-Package still walks all imports.
+        $omit = @()
+        if ($Variant -ne 'full') {
+            $omit = @('OpenImageDenoise_device_cuda.dll','ur_adapter_level_zero_v2.dll',
+                'jolt.dll','draco.dll','meshoptimizer.dll','SDL3.dll','OpenAL32.dll','epoxy-0.dll',
+                'MaterialXGenGlsl.dll','MaterialXGenMdl.dll','MaterialXGenMsl.dll','MaterialXGenOsl.dll',
+                'MaterialXGenShader.dll','MaterialXRender.dll','MaterialXRenderGlsl.dll',
+                'MaterialXRenderHw.dll','MaterialXRenderOsl.dll','OpenEXRUtil.dll','opentime.dll',
+                'concrt140.dll','vccorlib140.dll','vcruntime140_threads.dll','msvcp140_codecvt_ids.dll','msvcp140_1.dll')
+        }
+        Get-ChildItem -LiteralPath $LibDir -File -Filter '*.dll' | Where-Object Name -NotIn $omit | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination ([IO.Path]::Combine($package, 'bin')) -Force
         }
         foreach ($dir in @('usd', 'materialx')) {
@@ -661,7 +706,8 @@ try {
             Copy-Item -LiteralPath $tree -Destination ([IO.Path]::Combine($package, 'bin')) -Recurse -Force
         }
         $data = [IO.Path]::Combine($LibDir, '5.3')
-        Copy-Item -LiteralPath $data -Destination ([IO.Path]::Combine($package, 'lib')) -Recurse -Force
+        & python -I "$PSScriptRoot/windows_kernels.py" --stage-data $data "$package/lib/5.3" --variant $Variant
+        if ($LASTEXITCODE) { Stop-Build 'Failed to stage Blender data' }
         # Use the staged FFmpeg DLLs, including when the lib came from the signed cache.
         New-EditCodecs $package
         Copy-Item -LiteralPath ([IO.Path]::Combine($root, 'LICENSE')) -Destination $package -Force
@@ -672,6 +718,26 @@ try {
         Copy-Item -LiteralPath $ufbxLicense -Destination ([IO.Path]::Combine($licenseDir, 'ufbx-write-LICENSE.txt')) -Force
         Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-MIT" -Destination "$licenseDir/iroh-tickets-LICENSE-MIT.txt"
         Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-APACHE" -Destination "$licenseDir/iroh-tickets-LICENSE-APACHE.txt"
+
+        foreach ($license in 'MIT','APACHE') {
+            Copy-Item -LiteralPath "$root/third_party/iroh-blobs-0.105.0/LICENSE-$license" -Destination "$licenseDir/iroh-blobs-LICENSE-$license.txt"
+        }
+        if ($Variant -ne 'full') {
+            Copy-Item -LiteralPath "$LibDir/license" -Destination "$licenseDir/blender" -Recurse
+            Copy-Item -LiteralPath "$root/WINDOWS-COMPACT.md" -Destination "$package/README.md"
+            Copy-Item -LiteralPath "$root/WINDOWS-SOURCES.md","$root/examples/espresso.js","$PSScriptRoot/test-windows-hip.ps1","$PSScriptRoot/check-radeon.ps1" -Destination $package
+            $commit = git -C $root rev-parse HEAD
+            if ($LASTEXITCODE) { Stop-Build 'Could not identify compact build source' }
+            [ordered]@{
+                version = $Version
+                variant = $Variant
+                profile = $profile
+                commit = $commit
+                base = (Get-Content -LiteralPath "$PSScriptRoot/radeon-upstream.json" -Raw | ConvertFrom-Json).commit
+                cargoLock = (Get-FileHash -LiteralPath "$root/Cargo.lock").Hash.ToLowerInvariant()
+                amdKernels = @(Get-AmdKernels "$package/lib/5.3/scripts/addons_core/cycles/lib")
+            } | ConvertTo-Json | Set-Content -LiteralPath "$package/build.json" -Encoding ascii
+        }
 
         Get-ChildItem -LiteralPath "$package\lib\5.3" -Filter '__pycache__' -Recurse -Directory |
             Remove-Item -Recurse -Force
@@ -692,6 +758,8 @@ try {
     }
 
     $archive = New-Archive $package $Out
+    & python -I "$PSScriptRoot/windows_kernels.py" --archive $archive --variant $Variant
+    if ($LASTEXITCODE) { Stop-Build 'Archive kernel verification failed' }
     $zipLength = (Get-Item -LiteralPath $archive).Length
     $unpacked = (Get-ChildItem -LiteralPath $package -Recurse -File -Force |
         Measure-Object -Property Length -Sum).Sum

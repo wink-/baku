@@ -1,11 +1,15 @@
 # Windows build sources and notices
 
 This Windows x64 community fork first shipped signed binaries on December 20,
-2026. The portable `build.json` records the release version, exact source URL,
+2026. The signed portable `build.json` records the release version, exact source URL,
 upstream commit (`base`), signer fingerprint and AMD kernel list.
 The program is distributed under GPL-3.0-or-later, without warranty. See
 `LICENSE` and `lib/license/blender/spdx/GPL-3.0-or-later.txt` inside the
 portable archive. The kit contains this same archive as `baku-hiprt.zip`.
+
+Local compact builds record their Git commit and variant in build.json.
+Use that checkout and WINDOWS-COMPACT.md to reproduce them. They do not
+include a release signature or installer.
 
 ## Source for this release
 
@@ -22,9 +26,10 @@ portable archive. The kit contains this same archive as `baku-hiprt.zip`.
   a per-user launcher and release packaging.
 - [Blender 5.3.0 source](https://github.com/anomalyco/baku-upstream-mirror/releases/download/v5.3.0-usd26.08/blender.tar.zst)
   at `02f0899d78e374b63e7181d9061e1f7ab03419cc` supplies Blender and Cycles.
-  Apply `patches/blender-5.3-ba-lib.patch` and `patches/windows-hiprt.patch` via
-  `tools/build-blender.ps1`. The latter adds the HIP RT preference override and
-  the first successful closest-hit dispatch log.
+  Run `tools/build-blender.ps1` to apply `patches/blender-5.3-ba-lib.patch`,
+  `patches/windows-hiprt.patch` for worker dispatch and `patches/windows-kernels.patch`
+  for device checks. The build embeds `tools/windows-kernels.json` in the DLL
+  using `tools/windows_kernels.py` and `tools/windows-kernels.h`.
 - The [pinned upstream mirror](https://github.com/anomalyco/baku-upstream-mirror/releases/tag/v5.3.0-usd26.08)
   supplies the Windows library tree, Blender portable kernels and
   [OpenUSD 26.08 source](https://github.com/anomalyco/baku-upstream-mirror/releases/download/v5.3.0-usd26.08/usd-v26.08.tar.gz).

@@ -1076,17 +1076,17 @@ impl Drop for DeviceOverride<'_> {
 /// Activate a Cycles GPU backend ([`ba_protocol::CYCLES_AUTO_ORDER`] without the CPU
 /// fallback), for `device`: GPU.
 fn activate_cycles_gpu_device(eng: &BlenderEngine) -> Result<String, CommandError> {
-    let mut last = None;
+    let mut refused = Vec::new();
     for candidate in ba_protocol::CYCLES_AUTO_ORDER
         .iter()
         .filter(|device| **device != "CPU")
     {
         match activate_cycles_device(eng, candidate) {
             Ok((device, _)) => return Ok(device),
-            Err(e) => last = Some(e),
+            Err(e) => refused.push(format!("{candidate}: {}", e.message)),
         }
     }
-    let detail = last.map(|e| e.message).unwrap_or_default();
+    let detail = refused.join("; ");
     Err(CommandError::new(
         ErrorCode::InvalidState,
         format!("device GPU: no usable Cycles GPU device here ({detail})"),

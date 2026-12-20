@@ -21,6 +21,7 @@ if ((Get-FileHash -LiteralPath $BlenderZip).Hash -ne '3ac567a63d59d9934f7b9213bf
 }
 if (git -C $root status --porcelain) { throw 'Commit the release files before packaging.' }
 $commit = git -C $root rev-parse HEAD
+& python -I "$PSScriptRoot/windows_kernels.py" --archive $Engine --variant full
 $stage = Join-Path $dir 'portable'
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Engine).Path, $stage)
 foreach ($file in 'bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/hiprt0200564.dll',

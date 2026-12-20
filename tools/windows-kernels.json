@@ -1,0 +1,230 @@
+{
+  "kernel_compute_75.ptx.zst": {
+    "bytes": 1261581,
+    "sha256": "3451cfb56a229fb5f983014518dcbbcb485f50d0ddc8926adbfa1973c6609adf"
+  },
+  "kernel_gfx1010.fatbin.zst": {
+    "bytes": 1092583,
+    "sha256": "f60fbb864ead05bc590d4bbe61bb39be95d4209b76c0e9f5e7b41057d502df2f"
+  },
+  "kernel_gfx1011.fatbin.zst": {
+    "bytes": 1092631,
+    "sha256": "e89f235813d78f2161ccdd02b3930ddb1c23520a6641a58d7f4f6126d85feb5a"
+  },
+  "kernel_gfx1012.fatbin.zst": {
+    "bytes": 1092582,
+    "sha256": "4f6d7d0d071ee07964045a819285d1a2a19ae9aa175c4260ae9957eedd2d034f"
+  },
+  "kernel_gfx1030.fatbin.zst": {
+    "bytes": 1088711,
+    "sha256": "c03011e603caf3c1826474846d05e6ca535cb9f0a9e7e32d59329a498b522d1c"
+  },
+  "kernel_gfx1031.fatbin.zst": {
+    "bytes": 1088684,
+    "sha256": "af44a1aa4b8b0f911ff1a8efe94c3c5b890769f1c164085d574f266b44b8856f"
+  },
+  "kernel_gfx1032.fatbin.zst": {
+    "bytes": 1088704,
+    "sha256": "f4215ee44e67c1d6a107aa5f8432b7c6d5837a84ff9d3e585786026b8b3d14f4"
+  },
+  "kernel_gfx1034.fatbin.zst": {
+    "bytes": 1088708,
+    "sha256": "b72eb2a4f3a9c293e65b388cedcbf638bd15574ac9323f42834266e73f975814"
+  },
+  "kernel_gfx1035.fatbin.zst": {
+    "bytes": 1088717,
+    "sha256": "bb2a334ba0fcd9d07d503441d0c8e457c50468c9764062e7c049e9cab5383594"
+  },
+  "kernel_gfx1036.fatbin.zst": {
+    "bytes": 1088699,
+    "sha256": "749f6b40b233ef529dd758ca977b4e8ef544a1d53aa450dd27057ca669e3fb34"
+  },
+  "kernel_gfx1100.fatbin.zst": {
+    "bytes": 1213253,
+    "sha256": "27dfdbe89ccd554f09e047e29f48c6ccf2fd7e971a223ff2fb8ae849864bbd1e"
+  },
+  "kernel_gfx1101.fatbin.zst": {
+    "bytes": 1213259,
+    "sha256": "a911b40511020aa547984cd513312eed9e9454c0d8737f52a1151b70732298d0"
+  },
+  "kernel_gfx1102.fatbin.zst": {
+    "bytes": 1230326,
+    "sha256": "0f108a17f7202e78928267f7b3fac969e5e689c930d300e43e81f03a49c1f732"
+  },
+  "kernel_gfx1103.fatbin.zst": {
+    "bytes": 1230291,
+    "sha256": "3965a94cbcb5080d6c2882d4dbe242a65e26d8621b4557832e620b64bc5c9d3c"
+  },
+  "kernel_gfx1150.fatbin.zst": {
+    "bytes": 1228026,
+    "sha256": "bc3f6fb1487aa6132778fdbce696fe68d8d808f078be2b2f21d6bde2ea796b59"
+  },
+  "kernel_gfx1151.fatbin.zst": {
+    "bytes": 1213150,
+    "sha256": "00b1a75ab9cdf9a1e7f8a100514b906de4147e2297a76491655095c671271d2f"
+  },
+  "kernel_gfx1152.fatbin.zst": {
+    "bytes": 1228058,
+    "sha256": "9ca2a11830e6ce1f17df7ea5f33d7e02bbee54835c5d55b144484c18e0d25950"
+  },
+  "kernel_gfx1153.fatbin.zst": {
+    "bytes": 1228019,
+    "sha256": "2d4aa3aaef44f803e6940f0a5f28547413148025753ee89e6a67ccd76896f708"
+  },
+  "kernel_gfx1200.fatbin.zst": {
+    "bytes": 1206469,
+    "sha256": "d09163110d1c4b2a262134813f62b02eaab7029a4e04ac4150bc0288de801daa"
+  },
+  "kernel_gfx1201.fatbin.zst": {
+    "bytes": 1206480,
+    "sha256": "ab6d6203a1cbcc28821be5cc90fe16e24fb10c9ea9bc772a5e09c1254994936a"
+  },
+  "kernel_optix.ptx.zst": {
+    "bytes": 86352,
+    "sha256": "3004b9e0ee8c61da44c6337a7145e752a13e2127e4fda74ec39d9fa201804fe9"
+  },
+  "kernel_optix_mnee.ptx.zst": {
+    "bytes": 666273,
+    "sha256": "501558c8710d6a945881e6a3ef1314173afa24aca09b38fb64bf69e8ba1b67f4"
+  },
+  "kernel_optix_osl.ptx.zst": {
+    "bytes": 2285065,
+    "sha256": "0c7d809e80e5895242ca3d44b87271a894e62312afadbbb87303805453f198f2"
+  },
+  "kernel_optix_osl_camera.ptx.zst": {
+    "bytes": 32439,
+    "sha256": "4635967120b4c504bcf71bb1d84a20094b1c354b7a728fd9833e6c8c3664a94c"
+  },
+  "kernel_optix_osl_mnee.ptx.zst": {
+    "bytes": 541311,
+    "sha256": "5ca58e4e788135e6d74602ecb92e2ccd55ac5843db5c665becd97f3b5fbff8b1"
+  },
+  "kernel_optix_osl_services.ptx.zst": {
+    "bytes": 138511,
+    "sha256": "eee1239cb364a22c639a3e066f6046940dfd1b899679764b884c0a3524da7ac3"
+  },
+  "kernel_optix_osl_shader_raytrace.ptx.zst": {
+    "bytes": 835029,
+    "sha256": "d5ed1321693364ed21e7999973127281a5d2e65330e30878989df36a6b3ca563"
+  },
+  "kernel_optix_osl_shadow.ptx.zst": {
+    "bytes": 1217357,
+    "sha256": "5331aace0a8cd2fdcfc2e22b076aae04591eac2c43a7ae9499879cf13c920de6"
+  },
+  "kernel_optix_osl_shadow_curve.ptx.zst": {
+    "bytes": 130056,
+    "sha256": "c2e3e65bc2f0090e1d4a64e8f8eee8a46d9d2f1f8fb3a783961c86ff013e92d8"
+  },
+  "kernel_optix_osl_volume.ptx.zst": {
+    "bytes": 1604516,
+    "sha256": "3eff1dfe391ee0835b6d48858d85e6965249f223e3d20d34d2629bb121a2d7ba"
+  },
+  "kernel_optix_shader_raytrace.ptx.zst": {
+    "bytes": 1241474,
+    "sha256": "2af7a1e33f675d16140ad9633fe7f1d2b167680ebc5bea6b6cb35b3fdc78ae2b"
+  },
+  "kernel_rt_gfx1010.hipfb.zst": {
+    "bytes": 785051,
+    "sha256": "12b6ee65d52fc3c63f7eb3fa7fd6b45cdc793ab41318fd9d203d61cb86ff1b93"
+  },
+  "kernel_rt_gfx1011.hipfb.zst": {
+    "bytes": 785070,
+    "sha256": "4a80651fc3c89573a9b77cf0969af7242a2abca5fe31d4ddb73fd9d3e69b83e2"
+  },
+  "kernel_rt_gfx1012.hipfb.zst": {
+    "bytes": 785050,
+    "sha256": "5df6cd746ccfcbadf817c627f86b4fa1af257800dff9bc5ed5385b28eda0d3eb"
+  },
+  "kernel_rt_gfx1030.hipfb.zst": {
+    "bytes": 755657,
+    "sha256": "2e1cb49ef7eaeb839aba1799c83b98ff345708939233baa9b8d3ddcd7393abdf"
+  },
+  "kernel_rt_gfx1031.hipfb.zst": {
+    "bytes": 755712,
+    "sha256": "05cf92b810c1e168de78cea69b520b99a27425a90546c991a814c306b1152adb"
+  },
+  "kernel_rt_gfx1032.hipfb.zst": {
+    "bytes": 755687,
+    "sha256": "d446a9f8245c7bd5a2946c8d89224a0cec5776bb0493b698ba3cdf3ffca85aa7"
+  },
+  "kernel_rt_gfx1034.hipfb.zst": {
+    "bytes": 755716,
+    "sha256": "9aa15675b5f93fd60a21ba05450e859e841116a2835a4d7da3c2166e80c44047"
+  },
+  "kernel_rt_gfx1035.hipfb.zst": {
+    "bytes": 755729,
+    "sha256": "6f60152fbfac52ceb00eb7070bb7dfab1e1a63f38db37a066a52ed616af91681"
+  },
+  "kernel_rt_gfx1036.hipfb.zst": {
+    "bytes": 755693,
+    "sha256": "da9d2fb51045c252fa92b534749971d9a46f4f201e2f2f33fa271ec8f6a361cb"
+  },
+  "kernel_rt_gfx1100.hipfb.zst": {
+    "bytes": 852920,
+    "sha256": "49e60fe5a9c4d8da99373b293ebef673709c4975091c60debb2ba076244e5ca4"
+  },
+  "kernel_rt_gfx1101.hipfb.zst": {
+    "bytes": 853713,
+    "sha256": "ef7805b1fcfeb2535e9c367e75a7673a6f27807519ce17e4bf13018d3cd0bd45"
+  },
+  "kernel_rt_gfx1102.hipfb.zst": {
+    "bytes": 850024,
+    "sha256": "fe4653601e4a8e9647c8bba1e92708e0ba7b5f8d17b9bb72363b9942459b0a47"
+  },
+  "kernel_rt_gfx1103.hipfb.zst": {
+    "bytes": 850652,
+    "sha256": "b400fd2150592f0c1f730ab026c2638cd592dd8efcf13ddffc92eb4f10098d5d"
+  },
+  "kernel_rt_gfx1150.hipfb.zst": {
+    "bytes": 852151,
+    "sha256": "133fcd0d879ff9edefbbfb306145b616e050d57293fe605b1ba91a41d4aae2be"
+  },
+  "kernel_rt_gfx1151.hipfb.zst": {
+    "bytes": 852060,
+    "sha256": "918da36b985773183cfbf67ce3bf3c67f7d1130db54141a909c6af75485f7f5e"
+  },
+  "kernel_rt_gfx1152.hipfb.zst": {
+    "bytes": 852054,
+    "sha256": "5d703491e7ea5b47642cee7105d2440b607bfc23e75e216915be8b2154817dfc"
+  },
+  "kernel_rt_gfx1153.hipfb.zst": {
+    "bytes": 852038,
+    "sha256": "641195af06ffcd315e3f449eebe1092ec88e165b1808535055b4dae0d0b0c398"
+  },
+  "kernel_rt_gfx1200.hipfb.zst": {
+    "bytes": 854248,
+    "sha256": "1c3a6c0471af81fb1dacb7c6e87827dc425f7135a274f6794bcb6b2edfefc0f7"
+  },
+  "kernel_rt_gfx1201.hipfb.zst": {
+    "bytes": 854253,
+    "sha256": "17ea8f911303ab84613778af61430163c515063b6a37da3007cec00d9f69918f"
+  },
+  "kernel_sm_120.cubin.zst": {
+    "bytes": 4871594,
+    "sha256": "27a90ef76d2a28dd4924b1f19b9a184420adbb89ca2e19ea17a477d47d442dd4"
+  },
+  "kernel_sm_50.cubin.zst": {
+    "bytes": 3534082,
+    "sha256": "098b61eaab53a27ee59603cfb8c6cbd2b8edd3242c7b37a7beb0f5bc05f49d8e"
+  },
+  "kernel_sm_52.cubin.zst": {
+    "bytes": 3527187,
+    "sha256": "4039f9a7bcb49db8a39acefbee48ab5633efaf12166f450913f9cf24104c8d67"
+  },
+  "kernel_sm_60.cubin.zst": {
+    "bytes": 3535286,
+    "sha256": "efc4e5d0dc75b5d227fa5a70ed8200381113db344a2c9fc10d2eb99a492bd643"
+  },
+  "kernel_sm_70.cubin.zst": {
+    "bytes": 3372107,
+    "sha256": "17f54b84445ad4b6c125beeda7788773fd86f137ad1752d461fcc8595853fee2"
+  },
+  "kernel_sm_75.cubin.zst": {
+    "bytes": 3368593,
+    "sha256": "eb3845637214f5e16c9f531154b64bcab5a40e6606f6e7bd2c793ac5dd6387f1"
+  },
+  "kernel_sm_86.cubin.zst": {
+    "bytes": 3378037,
+    "sha256": "4648bc42a27b36868a3ee43b131d6acbc5af1a8237bd387ea1fcdbc06c765726"
+  }
+}

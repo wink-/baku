@@ -1,0 +1,109 @@
+diff --git a/intern/cycles/device/device.cpp b/intern/cycles/device/device.cpp
+--- a/intern/cycles/device/device.cpp
++++ b/intern/cycles/device/device.cpp
+@@ -27,6 +27,8 @@
+ #include "util/task.h"
+ #include "util/types.h"
+ #include "util/vector.h"
++
++#include "baku_windows_kernels.h"
+ 
+ CCL_NAMESPACE_BEGIN
+ 
+@@ -369,6 +371,13 @@
+   }
+ #endif
+ 
++  /* Verify the matching architecture before offering it to the headless shim or
++   * enabling a previously saved GPU preference. Leave the cached driver list intact. */
++  for (DeviceInfo &info : devices) {
++    if (info.meets_driver_requirement && info.error_msg.empty()) {
++      info.error_msg = baku_kernel_error(info);
++    }
++  }
+   return devices;
+ }
+ 
+diff --git a/intern/cycles/blender/device.cpp b/intern/cycles/blender/device.cpp
+--- a/intern/cycles/blender/device.cpp
++++ b/intern/cycles/blender/device.cpp
+@@ -151,7 +151,7 @@
+           if (info.id == id) {
+             /* Devices not meeting driver requirements are still enumerated for UI reporting,
+              * but must not be added to the active render device list. */
+-            if (info.meets_driver_requirement) {
++            if (info.meets_driver_requirement && info.error_msg.empty()) {
+               used_devices.push_back(info);
+             }
+             break;
+@@ -181,7 +181,7 @@
+     for (const DeviceInfo &info : available_devices) {
+       /* Devices not meeting driver requirements are still enumerated for UI reporting,
+        * but must not be added to the active render device list. */
+-      if (info.meets_driver_requirement) {
++      if (info.meets_driver_requirement && info.error_msg.empty()) {
+         devices.push_back(info);
+       }
+     }
+diff --git a/intern/cycles/blender/CCL_api.h b/intern/cycles/blender/CCL_api.h
+--- a/intern/cycles/blender/CCL_api.h
++++ b/intern/cycles/blender/CCL_api.h
+@@ -25,7 +25,8 @@
+   std::string name;
+   std::string type;
+ };
+-std::vector<CCL_DeviceEntry> CCL_available_devices(const char *device_type);
++std::vector<CCL_DeviceEntry> CCL_available_devices(const char *device_type,
++                                                   std::string *refusal = nullptr);
+ 
+ struct Scene;
+ 
+diff --git a/intern/cycles/blender/ba_ccl_bridge.cpp b/intern/cycles/blender/ba_ccl_bridge.cpp
+--- a/intern/cycles/blender/ba_ccl_bridge.cpp
++++ b/intern/cycles/blender/ba_ccl_bridge.cpp
+@@ -885,7 +885,8 @@
+ 
+ }  // namespace
+ 
+-std::vector<blender::CCL_DeviceEntry> blender::CCL_available_devices(const char *device_type)
++std::vector<blender::CCL_DeviceEntry> blender::CCL_available_devices(const char *device_type,
++                                                                          std::string *refusal)
+ {
+   return ba_ccl_guard("CCL_available_devices",
+                       [&]() -> std::vector<blender::CCL_DeviceEntry> {
+@@ -908,6 +909,12 @@
+                           if (!d.meets_driver_requirement) {
+                             continue;
+                           }
++                          if (!d.error_msg.empty()) {
++                            if (refusal) {
++                              *refusal = d.description + ": " + d.error_msg;
++                            }
++                            continue;
++                          }
+                           const char *type = nullptr;
+                           switch (d.type) {
+                             case DEVICE_CPU: type = "CPU"; break;
+diff --git a/source/creator/ba_shim.cc b/source/creator/ba_shim.cc
+--- a/source/creator/ba_shim.cc
++++ b/source/creator/ba_shim.cc
+@@ -3105,7 +3105,8 @@
+   std::string resolved = device_type;
+   bool is_cpu = false;
+ #ifdef WITH_CYCLES
+-  std::vector<CCL_DeviceEntry> active_devs = CCL_available_devices(device_type);
++  std::string refusal;
++  std::vector<CCL_DeviceEntry> active_devs = CCL_available_devices(device_type, &refusal);
+   if (resolved == "AUTO") {
+     resolved = "CPU";
+     for (const char *backend : {"OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"}) {
+@@ -3125,7 +3126,8 @@
+     return d.type != "CPU";
+   });
+   if (resolved != "CPU" && !have_gpu) {
+-    set_error(std::string("No Cycles ") + resolved + " GPU devices available");
++    set_error(refusal.empty() ? std::string("No Cycles ") + resolved + " GPU devices available" :
++                                refusal);
+     return BA_ERR_INVALID_STATE;
+   }
+ #else

@@ -91,7 +91,8 @@ def main():
         (args.directory / "build.json").write_bytes(native.canonical(data) + b"\n")
         return
     portable = args.directory / f"baku-{args.version}-windows-x64.zip"
-    check(list(args.directory.glob("*.zip")) == [portable], "Expected just the Windows portable ZIP")
+    check(set(args.directory.iterdir()) == {portable, args.directory / "SHA256SUMS"},
+          "Expected just the Windows portable ZIP and SHA256SUMS")
     sums = (args.directory / "SHA256SUMS").read_text(encoding="ascii").splitlines()
     check(sums == [f"{digest(portable.open('rb'))}  {portable.name}"], "Asset digest mismatch")
     with zipfile.ZipFile(portable) as engine:

@@ -19,7 +19,7 @@ gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=pr
 gh workflow run sync-radeon.yml -R wink-/baku --ref codex/windows-amd -f mode=dev
 ```
 
-For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11+. Run `.\tools\radeon.ps1 sync` for a stable preview and official package check or add `-Dev` to preview development only. The preview fetches objects and uses `git merge-tree` without switching branches. Run `python -B tools/test_radeon_sync.py` for offline tests.
+For local previews use a clean full clone, Git 2.38+, GitHub CLI and Python 3.11+. Run `.\tools\radeon.ps1 sync` for a stable preview and official package check or add `-Dev` to preview development only. Include `-BlenderArchive $archive` with `-Dev` to check patches from the proposed merge, as the weekly workflow does. It reads the merged patch files as data. It never runs the merged build scripts. The preview fetches objects and uses `git merge-tree` without switching branches. Run `python -B tools/test_radeon_sync.py` for offline tests.
 
 ## Review each draft
 

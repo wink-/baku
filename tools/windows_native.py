@@ -152,7 +152,19 @@ def check_image(data, record, signed):
 
 
 def verify_dll(inputs, image):
-    require(image.count(identity(inputs) + b"\0") == 1, "baku.dll lacks the compiled native identity")
+    # Require a single read-only linked section. Appending an ID to an older DLL cannot qualify it.
+    pe_fields(image)
+    pe = struct.unpack_from("<I", image, 60)[0]
+    count, optional = struct.unpack_from("<H12xH", image, pe + 6)
+    first = pe + 24 + optional
+    require(0 < count <= 96 and first + count * 40 <= len(image), "Invalid PE section table")
+    sections = [offset for offset in range(first, first + count * 40, 40)
+                if image[offset:offset+8] == b".bakuid\0"]
+    require(len(sections) == 1, "baku.dll lacks a unique native identity section")
+    size, raw_size, at, flags = struct.unpack_from("<I4xII12xI", image, sections[0] + 8)
+    marker = identity(inputs) + b"\0"
+    require(flags == 0x40000040 and size == len(marker) <= raw_size and at + raw_size <= len(image)
+            and image[at:at+size] == marker, "baku.dll lacks the compiled native identity")
     require(all(p["sha256"].encode("ascii") in image for p in kernels.pins().values()), "Stale kernel guard")
 
 

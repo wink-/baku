@@ -17,9 +17,16 @@ $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot -Parent
 if ($Action -eq 'sync') {
     if ($Offline) { throw 'Sync needs read access to GitHub.' }
+    if ($BlenderArchive) {
+        if (!$Dev) { throw 'Use sync -Dev to test the merged patch set.' }
+        $BlenderArchive = (Resolve-Path -LiteralPath $BlenderArchive).Path
+    }
     Push-Location $root
     try {
-        if ($Dev) { python -I -B tools/radeon_sync.py --dev }
+        if ($Dev -and $BlenderArchive) {
+            . "$PSScriptRoot/msvc.ps1"
+            python -I -B tools/radeon_sync.py --dev --blender-archive $BlenderArchive
+        } elseif ($Dev) { python -I -B tools/radeon_sync.py --dev }
         else {
             python -I -B tools/radeon_sync.py
             python -I -B tools/upstream_windows.py --latest

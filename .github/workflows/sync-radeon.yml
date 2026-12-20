@@ -38,7 +38,9 @@ jobs:
         run: |
           case "$MODE" in
             preview|propose) python3 -I tools/radeon_sync.py ;;
-            dev) python3 -I tools/radeon_sync.py --dev ;;
+            dev)
+              gh release download v5.3.0-usd26.08 --repo anomalyco/baku-upstream-mirror --pattern blender.tar.zst --dir "$RUNNER_TEMP"
+              python3 -I -B tools/radeon_sync.py --dev --blender-archive "$RUNNER_TEMP/blender.tar.zst" ;;
             *) exit 1 ;;
           esac
 

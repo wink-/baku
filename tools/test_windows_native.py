@@ -39,7 +39,16 @@ class NativeTests(unittest.TestCase):
     def test_manifest_cannot_relabel_a_dll(self):
         inputs = {"recipe": n.recipe(), "sources": n.source_pins()}
         pins = b"".join(p["sha256"].encode() for p in n.kernels.pins().values())
-        compiled = pins + n.identity(inputs) + b"\0"
+        marker = n.identity(inputs) + b"\0"
+        compiled = image()
+        struct.pack_into("<H12xH", compiled, 134, 1, 240)
+        struct.pack_into("<8sI4xII12xI", compiled, 392, b".bakuid", len(marker), 512, 512, 0x40000040)
+        compiled[512:512+len(marker)] = marker
+        compiled += pins
+        older = compiled.copy()
+        older[392:400] = b".rdata\0\0"
+        with self.assertRaisesRegex(ValueError, "identity section"):
+            n.verify_dll(inputs, older + marker)
         n.verify_dll(inputs, compiled)
         for path in n.RECIPE:
             stale = copy.deepcopy(inputs)
@@ -47,7 +56,7 @@ class NativeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 n.verify_dll(stale, compiled)
         with self.assertRaises(ValueError):
-            n.verify_dll(inputs, pins)
+            n.verify_dll(inputs, image() + pins)
 
     def test_wrong_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:

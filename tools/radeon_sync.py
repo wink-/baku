@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 FORK = "wink-/baku"
 UPSTREAM = "anomalyco/baku"
@@ -54,7 +55,7 @@ def report(markdown):
             print(markdown, file=f)
 
 
-def plan(tag, sha, dev=False):
+def plan(tag, sha, dev=False, archive=None):
     old_tag, old = pinned()
     require(re.fullmatch("[a-f0-9]{40}", sha), "Expected a full commit")
     head = git("rev-parse", "HEAD")
@@ -91,6 +92,11 @@ def plan(tag, sha, dev=False):
     require(dev or git("diff", "--name-only", head, tree, "--", ".github/workflows", PIN) == "",
             "Candidate modifies protected workflow or pin paths.")
     if dev:
+        if archive:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from check_windows_patches import check
+            check(archive, tree)
+            report("All Windows patches apply to pinned Blender with the proposed development merge.")
         report("Development preview merged in memory. No branch or release was created.")
         return None
     # Use a disposable index. Never check out or run upstream code with write permissions.
@@ -147,7 +153,9 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--propose", action="store_true")
     mode.add_argument("--dev", action="store_true")
+    parser.add_argument("--blender-archive", type=Path, help="Also test the merged dev patch stack")
     args = parser.parse_args()
+    require(not args.blender_archive or args.dev, "Use --blender-archive with --dev")
     require(not git("status", "--porcelain", "--untracked-files=no"), "Use a clean checkout")
     if args.dev:
         tag, ref = "dev", "refs/heads/dev"
@@ -159,7 +167,7 @@ def main():
         ref = f"refs/tags/{tag}"
     sha = api(f"repos/{UPSTREAM}/commits/{ref}")["sha"]
     git("fetch", "--no-tags", "--no-write-fetch-head", f"https://github.com/{UPSTREAM}.git", ref)
-    result = plan(tag, sha, args.dev)
+    result = plan(tag, sha, args.dev, args.blender_archive)
     if result and args.propose:
         propose(tag, sha, *result)
     elif result and os.getenv("GITHUB_OUTPUT"):

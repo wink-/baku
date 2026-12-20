@@ -91,7 +91,10 @@ param(
 
     [switch] $Pack,
 
-    [switch] $VerifyGates
+    [switch] $VerifyGates,
+
+    # For -Pack after the protected signing step. Never inferred from the stage.
+    [switch] $Signed
 )
 
 Set-StrictMode -Version Latest
@@ -293,18 +296,10 @@ function Test-Package([string] $Package, [string] $Version) {
 
     $kernels = [IO.Path]::Combine($Package, 'lib', '5.3', 'scripts', 'addons_core', 'cycles', 'lib')
     if (!(Test-Path -LiteralPath "$bin/hiprt0200564.dll" -PathType Leaf)) { $bad.Add('missing HIP RT runtime') }
-    foreach ($gpu in (Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File)) {
-        $rt = $gpu.Name.Replace('kernel_', 'kernel_rt_').Replace('.fatbin.', '.hipfb.')
-        if (!(Test-Path -LiteralPath "$kernels/$rt" -PathType Leaf)) { $bad.Add("missing $rt") }
-    }
-    $kernelCount = 0
-    foreach ($pattern in @('kernel_sm_*.cubin.zst', 'kernel_compute_*.ptx.zst', 'kernel_optix*.ptx.zst', 'kernel_gfx*.fatbin.zst', 'kernel_rt_gfx*.hipfb.zst')) {
-        $found = @(Get-ChildItem -LiteralPath $kernels -Filter $pattern -File -ErrorAction SilentlyContinue)
-        if ($found.Count -eq 0) {
-            $bad.Add("no Cycles kernels $pattern in lib/5.3/scripts/addons_core/cycles/lib")
-        }
-        $kernelCount += $found.Count
-    }
+    $check = if ($Signed) { 'signed' } else { 'stage' }
+    & python -I -B "$PSScriptRoot/windows_native.py" $check $Package
+    if ($LASTEXITCODE) { Stop-Build 'Native identity or Cycles kernel verification failed' }
+    $kernelCount = @(Get-ChildItem -LiteralPath $kernels -File).Count
 
     # MSVC reports both regular and delay-load imports. Check every shipped binary
     # in bin, including libraries loaded at runtime rather than through the import table.
@@ -509,7 +504,7 @@ function New-Archive([string] $Package, [string] $Out) {
 
     $name = Split-Path -Leaf $Package
     $archive = [IO.Path]::Combine($Out, "$name.zip")
-    if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+    if (Test-Path -LiteralPath $archive) { Stop-Build "Choose a new output path. Already exists: $archive" }
 
     $files = @(Get-ChildItem -LiteralPath $Package -Recurse -File -Force |
         Sort-Object -Property FullName)
@@ -528,6 +523,7 @@ function New-Archive([string] $Package, [string] $Out) {
 
 # ---- Main -------------------------------------------------------------------------------------
 
+if ($Signed -and !$Pack) { Stop-Build 'Use -Signed only for packing an already signed stage' }
 if ($StageOnly -and $Pack) {
     [Console]::Error.WriteLine('usage: use -StageOnly or -Pack, not both')
     exit 2
@@ -589,6 +585,8 @@ try {
                 Stop-Build "no $file in $LibDir (set BAKU_LIB_DIR)"
             }
         }
+        & python -I -B "$PSScriptRoot/windows_native.py" install $LibDir
+        if ($LASTEXITCODE) { Stop-Build 'Missing or stale native build. Run tools/build-blender.ps1.' }
         # The lib must hold the USD the loader resolves beside the executable, and it must be a real
         # image: a 0-byte decoy is not "present" and would ship a package that cannot open a stage.
         if (-not (Test-PeImage ([IO.Path]::Combine($LibDir, 'usd_ms.dll')))) {
@@ -642,11 +640,12 @@ try {
         New-Item -ItemType Directory -Force -Path $stageParent | Out-Null
 
         $package = [IO.Path]::Combine($stageParent, $name)
-        if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
+        if (Test-Path -LiteralPath $package) { Stop-Build "Choose a new stage. Already exists: $package" }
         foreach ($dir in @('bin', 'lib', 'skills')) {
             New-Item -ItemType Directory -Force -Path ([IO.Path]::Combine($package, $dir)) | Out-Null
         }
 
+        Copy-Item -LiteralPath "$LibDir/native.json" -Destination $package
         foreach ($exe in @('ba.exe', 'ba-daemon.exe')) {
             $program = [IO.Path]::Combine($target, $exe)
             Copy-Item -LiteralPath $program -Destination ([IO.Path]::Combine($package, 'bin')) -Force
@@ -673,10 +672,19 @@ try {
         Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-MIT" -Destination "$licenseDir/iroh-tickets-LICENSE-MIT.txt"
         Copy-Item -LiteralPath "$root/third_party/iroh-tickets-1.0.0/LICENSE-APACHE" -Destination "$licenseDir/iroh-tickets-LICENSE-APACHE.txt"
 
+        foreach ($license in 'MIT','APACHE') {
+            Copy-Item -LiteralPath "$root/third_party/iroh-blobs-0.105.0/LICENSE-$license" -Destination "$licenseDir/iroh-blobs-LICENSE-$license.txt"
+        }
+        Copy-Item -LiteralPath "$LibDir/license" -Destination "$licenseDir/blender" -Recurse
+        Copy-Item -LiteralPath "$root/HIPRT.md" -Destination "$package/README.md"
+        Copy-Item -LiteralPath "$root/examples/espresso.js","$root/SECURITY.md","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1","$PSScriptRoot/check-radeon.ps1" -Destination $package
+
         Get-ChildItem -LiteralPath "$package\lib\5.3" -Filter '__pycache__' -Recurse -Directory |
             Remove-Item -Recurse -Force
         Test-Package $package $Version
         if ($StageOnly) {
+            & python -I -B "$PSScriptRoot/verify-windows-amd.py" $package --version $Version --record stage
+            if ($LASTEXITCODE) { Stop-Build 'Could not record Windows stage inputs' }
             Write-Output "Staged $package"
             return
         }
@@ -691,7 +699,12 @@ try {
         Test-Package $package $Version
     }
 
+    $identity = if ($Signed) { 'signed' } else { 'stage' }
+    & python -I -B "$PSScriptRoot/verify-windows-amd.py" $package --version $Version --record $identity
+    if ($LASTEXITCODE) { Stop-Build 'Could not record Windows package inputs' }
     $archive = New-Archive $package $Out
+    & python -I "$PSScriptRoot/windows_kernels.py" --archive $archive
+    if ($LASTEXITCODE) { Stop-Build 'Cycles archive validation failed' }
     $zipLength = (Get-Item -LiteralPath $archive).Length
     $unpacked = (Get-ChildItem -LiteralPath $package -Recurse -File -Force |
         Measure-Object -Property Length -Sum).Sum

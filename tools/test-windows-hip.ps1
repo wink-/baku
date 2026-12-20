@@ -15,6 +15,10 @@ $program = Join-Path $work 'probe.js'
 const file = fs.stat('probe.js').path
 const path = file.slice(0,-'probe.js'.length) + 'hip.png'
 if (!C.scene.camera) throw Error('Factory scene camera missing')
+const project = file.slice(0,-'probe.js'.length) + 'probe.blend'
+await ba.session.save({path:project, compress:true})
+await ba.session.open({path:project})
+if (!C.scene.camera) throw Error('Reopened scene camera missing')
 const frame = await ba.render.frame({path, engine:'CYCLES', device:'GPU', width:320, height:240,
   percentage:100, samples:4, attach:'none'})
 if (frame.device !== 'HIP' || frame.device_fallback_reason || frame.stats?.is_blank !== false)

@@ -66,6 +66,8 @@ class SyncTest(unittest.TestCase):
         git("switch", "--quiet", sync.MAIN)
         with self.assertRaisesRegex(SystemExit, "manual integration"):
             plan(self.tag, upstream)
+        self.assertIsNone(plan("dev", upstream, True))
+        self.assertEqual(git("rev-parse", "HEAD"), self.head)
 
     def test_draft_retry_and_deduplication(self):
         git("init", "--bare", "--quiet", "remote.git")

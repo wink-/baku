@@ -19,7 +19,7 @@ community fork of [anomalyco/baku](https://github.com/anomalyco/baku).
  · [How we track upstream and release updates](MAINTENANCE.md)
 
 Read the [security notes](SECURITY.md) and verify the download. For a first
-render, extract the **portable ZIP** to a new private folder and open PowerShell there.
+render, extract the **Windows x64 portable ZIP** to a new private folder and open PowerShell there.
 
 ```powershell
 $env:BAKU_HIPRT = '1'
@@ -31,7 +31,7 @@ $env:BAKU_HIPRT = '1'
 ![Two glazed espresso cups rendered with Cycles HIP RT on a Radeon RX 6600 XT](assets/espresso-hiprt.png)
 
 The [example](examples/espresso.js) writes an editable Blender scene and a PNG.
-The RX 6600 XT passed both standard HIP and hardware traversal checks. Other
+One ZIP contains both HIP modes and the 19 AMD kernel pairs. The RX 6600 XT passed both standard HIP and hardware traversal checks. Other
 cards need their own [paired test](HIPRT.md#check-the-gpu). In the portable folder, run `pwsh -File .\check-radeon.ps1`. Please include the
 GPU, driver, Windows version and test result in [bug reports](https://github.com/wink-/baku/issues).
 

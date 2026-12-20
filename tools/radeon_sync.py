@@ -80,7 +80,7 @@ def plan(tag, sha, dev=False):
         if len(review) > len(paths):
             summary += "\n- See the full comparison for remaining files."
     report(summary)
-    require(not any(p.startswith(".github/workflows/") or p == PIN for p in files),
+    require(dev or not any(p.startswith(".github/workflows/") or p == PIN for p in files),
             "Workflow or pin changes need manual integration. See MAINTENANCE.md.")
     merge = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", head, sha],
                            capture_output=True, encoding="utf-8")
@@ -88,7 +88,7 @@ def plan(tag, sha, dev=False):
         print(merge.stdout[:6000], merge.stderr[:1000])
         raise SystemExit("Merge conflict or history error. See MAINTENANCE.md.")
     tree = merge.stdout.splitlines()[0]
-    require(git("diff", "--name-only", head, tree, "--", ".github/workflows", PIN) == "",
+    require(dev or git("diff", "--name-only", head, tree, "--", ".github/workflows", PIN) == "",
             "Candidate modifies protected workflow or pin paths.")
     if dev:
         report("Development preview merged in memory. No branch or release was created.")
@@ -131,7 +131,7 @@ def propose(tag, sha, head, tree, summary):
             "- [ ] Review upstream and Windows patches, signing scripts and dependency changes.\n"
             "- [ ] Approve the PR checks if prompted. Confirm Windows security and tests pass.\n"
             "- [ ] After review, stage `" + tag + "-hiprt.1` with "
-            "`.\\tools\\prepare-radeon.ps1 -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
+            "`.\\tools\\radeon.ps1 test -Revision 1 -Out .\\dist\\candidate-" + tag + "` "
             "and compare HIP and HIP RT on the RX 6600 XT.\n"
             "- [ ] Follow [the release checklist](https://github.com/wink-/baku/blob/codex/windows-amd/MAINTENANCE.md) "
             "and repeat the GPU checks on the exact release commit before signing.")

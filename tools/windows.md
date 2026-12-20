@@ -6,16 +6,11 @@ HIP build and AMD kernels. This fork adds HIP RT packaging and a way to verify
 that Cycles actually launched a hardware intersection kernel.
 
 For the Radeon build, follow the [standalone Windows guide](../HIPRT.md).
-It covers the per-user launcher, offline kit, example scene and source backup.
-The following PowerShell command installs the signed upstream release.
-
-```powershell
-irm https://anoma.ly/release/baku/cli/stable/install-ps1 | iex
-```
+It covers the portable ZIP, example scene and GPU probes.
 
 ## Build from source
 
-Use 64-bit PowerShell 5.1 or 7, Git with Git LFS, stable Rust (`x86_64-pc-windows-msvc`),
+Use 64-bit PowerShell 7.3+, Python 3.11+, Git with Git LFS, Rust 1.99.1 (`x86_64-pc-windows-msvc`),
 and VS 2022 Build Tools with Desktop development with C++, Windows SDK and CMake tools
 (includes Ninja). The scripts import `vcvars64.bat` automatically. Use a short local
 NTFS path for the checkout and Blender build. Run the commands from the root of
@@ -99,26 +94,17 @@ Two runs per mode used the same Windows binary with the order reversed.
 The 840 px Draft comparison was effectively tied. For repeatable comparisons
 keep the scene, sample count, lighting and denoising settings fixed.
 
-## Package and install
+## Package and test
+
+Use a clean full checkout. The native build embeds a fingerprint in `baku.dll`
+and writes `native.json` next to it. Rebuild old installs missing this file or
+when the native recipe changes. Do not copy the manifest from another build.
 
 ```powershell
-$pin = .\tools\radeon-base.ps1
-$env:RELEASE_VERSION = "$($pin.tag.Substring(1))-hiprt.1"  # select an unused revision
-.\tools\release-build.ps1 .\dist
+.\tools\radeon.ps1 test -Out .\dist\check -Revision 3
 ```
 
-For a signed release, use [the release checklist](../MAINTENANCE.md). The
-`-Stage` argument to `tools/sign-hiprt.ps1` takes the whole staged directory
-(`dist\stage\baku-<version>-windows-x64`). It must contain `bin` and `lib`.
-For a local build, unpack the portable ZIP and run `bin\ba.exe` directly.
-
-For AMD packaging use the same version in `package-windows-amd.ps1` and
-the engine built from this exact clean checkout. The packager runs the
-trusted CLI and daemon and checks both commit identifiers. See
-[Windows sources](../WINDOWS-SOURCES.md) for the release procedure.
-
-`.\.github\release\install.ps1 -ReleaseUrl <signed-release-directory>` requires `SHA256SUMS` and the
-release key's signature (`SHA256SUMS.sshsig` via OpenSSH 8.1+ or `SHA256SUMS.sig` via
-OpenSSL 3). It installs under `%LOCALAPPDATA%\baku\versions\<version>`, switches the
-`current` junction and adds a `bin\ba.cmd` shim to the user PATH. Open a new terminal
-to use `ba`. Use `-NoPath` for an isolated installation, `-Uninstall` to remove it.
+Pick an unused revision. The command tests the stage, injects damaged kernels
+into a separate copy, and verifies the extracted portable ZIP. Run `bin\ba.exe`
+in the extracted directory. See [the release checklist](../MAINTENANCE.md)
+for local signing and compatibility checks.

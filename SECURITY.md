@@ -5,7 +5,7 @@
 Use the [release page](https://github.com/wink-/baku/releases/latest) for this community fork.
 From HIP RT 2 onward our release process uses GitHub immutable releases.
 With a recent GitHub CLI, verify the exact ZIP you downloaded before extracting.
-For the kit, append `-kit` before `.zip`. For an older build, use the tag from that release.
+For an older build, use its exact tag and the instructions at that tag.
 
 ```powershell
 $tag = gh release view --repo wink-/baku --json tagName --jq .tagName
@@ -29,7 +29,7 @@ The project's SHA-256 certificate fingerprint is
 ```
 
 The project signs and timestamps the rebuilt CLI, daemon, Baku library, USD library,
-KTX bridge, media shim and kit launcher. Third-party dependencies retain their
+KTX bridge and media shim. Third-party dependencies retain their
 own signatures, where available. The PowerShell scripts are covered by the
 release archive verification. The release workflow checks each signed file
 against the published certificate and checks the timestamp separately. A

@@ -40,7 +40,7 @@ jobs:
             [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
             if ($errors) { throw "$($_.Name) $errors" }
           }
-          . ./tools/msvc.ps1
+          . ./tools/msvc.ps1 -LauncherOnly
           cl.exe /nologo /std:c++17 /O2 /W4 /WX /EHsc /MT /Brepro /Fe:hiprt-launcher.exe tools/hiprt-launcher.cpp /link /Brepro
       - name: Test MCP and protocol handling
         run: cargo test --locked -p ba-mcp -p ba-protocol --lib

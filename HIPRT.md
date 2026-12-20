@@ -32,7 +32,7 @@ $exe = if (Test-Path .\bin\ba.exe) { (Resolve-Path .\bin\ba.exe).Path } else { "
 & $exe describe render.frame
 ```
 
-The rebuilt CLI reports `0.7.5-hiprt.2` and a short source commit.
+The CLI reports the upstream version, a `-hiprt.N` revision and a short source commit.
 The user launcher at `$HOME\.local\bin\ba.exe` runs the engine in
 `$env:LOCALAPPDATA\Programs\Baku-HIPRT` with the caller's directory and
 standard streams. Point an MCP client's command at that launcher and use

@@ -40,8 +40,8 @@ def number(tag):
     return tuple(map(int, match.groups()))
 
 
-def pinned():
-    data = json.loads(Path(PIN).read_text(encoding="utf-8"))
+def pinned(root=Path(".")):
+    data = json.loads((root / PIN).read_text(encoding="utf-8"))
     number(data["tag"])
     require(re.fullmatch("[a-f0-9]{40}", data["commit"]), "Invalid upstream SHA")
     return data["tag"], data["commit"]
@@ -160,6 +160,9 @@ def main():
     result = plan(tag, sha, args.dev)
     if result and args.propose:
         propose(tag, sha, *result)
+    elif result and os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="ascii") as f:
+            print("available=true", file=f)
 
 
 if __name__ == "__main__":

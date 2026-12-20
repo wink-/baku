@@ -5,11 +5,12 @@
 Use the [release page](https://github.com/wink-/baku/releases/latest) for this community fork.
 From HIP RT 2 onward our release process uses GitHub immutable releases.
 With a recent GitHub CLI, verify the exact ZIP you downloaded before extracting.
-For the kit, append `-kit` before `.zip`.
+For the kit, append `-kit` before `.zip`. For an older build, use the tag from that release.
 
 ```powershell
-gh release verify v0.7.5-hiprt.2 --repo wink-/baku
-gh release verify-asset v0.7.5-hiprt.2 .\baku-0.7.5-hiprt.2-windows-x64.zip --repo wink-/baku
+$tag = gh release view --repo wink-/baku --json tagName --jq .tagName
+gh release verify $tag --repo wink-/baku
+gh release verify-asset $tag ".\baku-$($tag.Substring(1))-windows-x64.zip" --repo wink-/baku
 ```
 
 If verification fails, stop. A SHA-256 comparison with an independent trusted record

@@ -1,7 +1,7 @@
 # Windows x64
 
-The `codex/windows-amd` fork adds Radeon hardware ray tracing to Windows Baku
-0.7.5. [PR 384](https://github.com/anomalyco/baku/pull/384) supplied the initial
+The `codex/windows-amd` fork adds Radeon hardware ray tracing to Windows Baku.
+See the [maintenance guide](../MAINTENANCE.md) for the tracked release. [PR 384](https://github.com/anomalyco/baku/pull/384) supplied the initial
 HIP build and AMD kernels. This fork adds HIP RT packaging and a way to verify
 that Cycles actually launched a hardware intersection kernel.
 
@@ -102,7 +102,8 @@ keep the scene, sample count, lighting and denoising settings fixed.
 ## Package and install
 
 ```powershell
-$env:RELEASE_VERSION = '0.7.5-hiprt.2'  # example candidate version
+$pin = .\tools\radeon-base.ps1
+$env:RELEASE_VERSION = "$($pin.tag.Substring(1))-hiprt.1"  # select an unused revision
 .\tools\release-build.ps1 .\dist
 ```
 

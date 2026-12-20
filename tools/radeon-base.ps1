@@ -16,6 +16,6 @@ if ((git -C $root merge-base HEAD $pin.commit) -cne $pin.commit) {
     throw 'The pinned upstream commit must be an ancestor. Use a full checkout and preserve merge parents.'
 }
 $ref = "refs/tags/$($pin.tag)"
-if ((git -C $root for-each-ref --format='%(refname)' $ref) -and
+if ((git -C $root tag --list $pin.tag) -and
     (git -C $root rev-parse "$ref^0") -cne $pin.commit) { throw 'Local upstream tag differs from the pin.' }
 $pin

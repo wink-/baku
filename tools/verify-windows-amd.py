@@ -45,7 +45,7 @@ def main():
     p.add_argument("--tsa", type=Path, default="/etc/ssl/certs/ca-certificates.crt")
     p.add_argument("--osslsigncode", default="osslsigncode")
     args = p.parse_args()
-    tag, upstream = pinned()
+    tag, upstream = pinned(ROOT)
     check(re.fullmatch(re.escape(tag[1:]) + r"-hiprt\.[1-9][0-9]*", args.version), "Unexpected release version")
     check(subprocess.check_output(["git", "merge-base", "HEAD", upstream], cwd=ROOT, text=True).strip()
           == upstream, "Missing pinned upstream ancestry")

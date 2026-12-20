@@ -5,15 +5,39 @@
   </picture>
 </p>
 
-Agents write [Psychoscript](https://github.com/anomalyco/psychoscript). Blender does the rest.
+## Baku for Windows · AMD Radeon
+
+Run headless Blender and [Psychoscript](https://github.com/anomalyco/psychoscript)
+on Windows x64 with Cycles HIP and optional hardware ray tracing. This is a
+community fork of [anomalyco/baku](https://github.com/anomalyco/baku).
+
+**[Download the Windows release](https://github.com/wink-/baku/releases/latest)**
+ · [Setup and GPU verification](HIPRT.md) · [Build and source notes](WINDOWS-SOURCES.md)
+
+For a first render, extract the **portable ZIP** and open PowerShell there.
+
+```powershell
+$env:BAKU_HIPRT = '1'
+.\bin\ba.exe --version
+.\bin\ba.exe --session espresso script .\espresso.js --root "$PWD" --timeout_ms 600000
+.\bin\ba.exe --session espresso session.shutdown
+```
+
+![Two glazed espresso cups rendered with Cycles HIP RT on a Radeon RX 6600 XT](assets/espresso-hiprt.png)
+
+The [example](examples/espresso.js) writes an editable Blender scene and a PNG.
+The RX 6600 XT passed both standard HIP and hardware traversal checks. Other
+cards need their own [paired test](HIPRT.md#check-the-gpu). Please include the
+GPU, driver, Windows version and test result in [bug reports](https://github.com/wink-/baku/issues).
+
+## Upstream Baku
 
 No add-on, no arbitrary Python: agents get a confined language, exact rollback and snapshots in a headless Blender that stays warm.
 
 Runs on Linux x86_64, macOS Apple silicon, and Windows x64.
 
-**Windows Radeon fork** · [Install the standalone HIP RT kit, render an example or use MCP](HIPRT.md).
-See [Build and verify HIP RT](tools/windows.md#verify-radeon-hardware-ray-tracing)
-for the paired GPU tests. The installer below downloads the official upstream release.
+The installers and agent setup below target the official upstream release.
+For the Radeon fork use the [Windows guide](HIPRT.md).
 
 [Read-only session RPC](SESSION-WATCH.md): discover sessions, stream evaluated scene changes, and request previews locally or over paired iroh connections.
 

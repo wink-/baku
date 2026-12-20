@@ -1,17 +1,34 @@
 # Baku with Radeon hardware ray tracing on Windows
 
-This local fork runs headless Blender 5.3 and Psychoscript from any project.
+This community fork runs headless Blender 5.3 and Psychoscript from any project.
 It needs Windows x64 and a compatible Radeon driver for HIP rendering. The
 packaged engine includes its kernels, CLI, daemon and libraries. No separate
 Blender installation, HIP SDK, compiler, WSL or Homestead checkout is needed
 to run it.
 
+## Choose one download
+
+Get the ZIP and `SHA256SUMS` from the [Windows release](https://github.com/wink-/baku/releases/latest).
+Use `Get-FileHash -Algorithm SHA256 .\baku-*.zip` to compare your file with
+the published digest. These are unsigned community builds. The release page's
+automatic source archives contain source code only.
+
+| Package | How to use it |
+| --- | --- |
+| Windows x64 portable ZIP | Extract to a writable folder and run `.\bin\ba.exe` there. No installer required. |
+| Windows x64 kit ZIP | Extract and [install the per-user command](#install-the-offline-kit-on-another-pc) with PowerShell 7.3+. Includes the same engine and the Baku source bundle. |
+
+The portable build works alongside another installation. If Windows policy
+prevents running unsigned PowerShell scripts, use the portable binary.
+For source links, attribution and rebuild instructions see
+[WINDOWS-SOURCES.md](WINDOWS-SOURCES.md).
+
 ## Use the installed command
 
 ```powershell
-Get-Command ba
-ba --version
-ba describe render.frame
+$exe = if (Test-Path .\bin\ba.exe) { (Resolve-Path .\bin\ba.exe).Path } else { "$HOME\.local\bin\ba.exe" }
+& $exe --version
+& $exe describe render.frame
 ```
 
 The CLI still identifies itself as Baku 0.7.5. The fork lives in `baku.dll`.
@@ -22,22 +39,23 @@ standard streams. Point an MCP client's command at that launcher and use
 
 ## Make an editable scene
 
-Run this in PowerShell 7 from the source checkout or the extracted kit.
+Run this in PowerShell 7 from the portable directory, source checkout or extracted kit.
 It creates a new folder, builds two glazed espresso cups, renders a 960 × 640
 Cycles image and saves the scene. All geometry is generated locally. The
 script refuses to overwrite either output.
 
 ```powershell
+$exe = if (Test-Path .\bin\ba.exe) { (Resolve-Path .\bin\ba.exe).Path } else { "$HOME\.local\bin\ba.exe" }
 $sample = if (Test-Path .\examples\espresso.js) { '.\examples\espresso.js' } else { '.\espresso.js' }
 $id = 'cup-' + [guid]::NewGuid().ToString('N').Substring(0,8)
 $work = (New-Item -ItemType Directory -Path (Join-Path $HOME $id)).FullName
 Copy-Item -LiteralPath $sample -Destination $work
 try {
-    ba --session $id script "$work\espresso.js" --root $work --timeout_ms 600000
+    & $exe --session $id script "$work\espresso.js" --root $work --timeout_ms 600000
     if ($LASTEXITCODE) { throw 'Baku failed to build the scene.' }
     Get-Item "$work\espresso.blend","$work\espresso.png"
 } finally {
-    ba --session $id session.shutdown | Out-Null
+    & $exe --session $id session.shutdown | Out-Null
 }
 ```
 
@@ -63,17 +81,23 @@ recorded `BAKU_HIPRT_DISPATCH gfx1032 76800`.
 
 ```powershell
 $probe = if (Test-Path .\tools\test-windows-hip.ps1) { '.\tools\test-windows-hip.ps1' } else { '.\test-windows-hip.ps1' }
-$exe = (Get-Command ba.exe).Source
+$exe = if (Test-Path .\bin\ba.exe) { (Resolve-Path .\bin\ba.exe).Path } else { "$HOME\.local\bin\ba.exe" }
 $check = Join-Path $env:TEMP ('hip-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 & $probe -Ba $exe -OutDir "$check\rt" -RequireRT
 & $probe -Ba $exe -OutDir "$check\standard"
 Get-Content "$check\rt\dispatch.log"
 ```
 
+If standard HIP works and the RT probe fails, set `$env:BAKU_HIPRT = '0'`
+and start a new session. If both fail, check the Radeon driver, the kernel
+files in `lib\5.3\scripts\addons_core\cycles\lib` and the runtime path length.
+The included kernel list in `build.json` describes packaging. Only the RX 6600 XT
+was tested directly, on driver 26.12.1.
+
 ## Install the offline kit on another PC
 
-The kit is a local, unsigned build. Compare its SHA-256 with the trusted
-value saved when packaging. The bundled manifest checks file integrity.
+The kit is an unsigned community build. Compare its SHA-256 with the trusted
+value in the release notes. The bundled manifest checks file integrity.
 Extract the outer ZIP into a new directory. From that directory run
 
 ```powershell
@@ -102,7 +126,7 @@ The kit contains a Git bundle with the fork history, the base tag and the
 launcher source. From the extracted kit, with Git installed, run
 
 ```powershell
-git clone --branch codex/windows-hip .\baku.bundle .\baku-source
+git clone --branch codex/windows-amd .\baku.bundle .\baku-source
 git -C .\baku-source rev-parse HEAD
 (Get-Content -Raw .\hiprt.json | ConvertFrom-Json).commit
 ```
@@ -113,22 +137,3 @@ origin. For future upstream fetches, add a separate remote with
 The checkout's `tools/windows.md` covers the build prerequisites, external
 dependencies and packaging. The bundle contains Baku's sources and patches.
 Building Blender still requires its separate sources and toolchain.
-
-## Build another kit from the checkout
-
-Build and test a Windows HIP RT ZIP first. The kit packager accepts a trusted
-ZIP and the digest you recorded for it. It needs a clean, complete Git
-checkout, PowerShell 7.3+ and the VS 2022 x64 C++ tools. It compiles just
-the launcher, adds the source bundle and writes an adjacent `.sha256` file.
-
-```powershell
-$engine = '.\dist\baku-0.7.5-hiprt-windows-x64.zip'
-$expected = 'ea67d13674343d95d335acb5546ff0421872d2a4ac653e234659b2d36d605ea3'
-.\tools\pack-hiprt.ps1 -Archive $engine -Sha256 $expected -Out .\dist\Baku-HIPRT-kit.zip
-```
-
-That digest identifies the tested 0.7.5 engine. For a new build use its own
-archive name and recorded digest. The original build used upstream
-`96647733`, the Windows HIP changes from [PR 384](https://github.com/anomalyco/baku/pull/384)
-at `d6488688` and this fork's MaterialX staging, HIP RT and dispatch changes.
-The CLI and daemon came from the upstream 0.7.5 Windows release.

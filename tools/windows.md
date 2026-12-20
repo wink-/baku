@@ -1,11 +1,11 @@
 # Windows x64
 
-The `codex/windows-hip` fork adds Radeon hardware ray tracing to Windows Baku
+The `codex/windows-amd` fork adds Radeon hardware ray tracing to Windows Baku
 0.7.5. [PR 384](https://github.com/anomalyco/baku/pull/384) supplied the initial
 HIP build and AMD kernels. This fork adds HIP RT packaging and a way to verify
 that Cycles actually launched a hardware intersection kernel.
 
-For the local extension, follow the [standalone Windows guide](../HIPRT.md).
+For the Radeon build, follow the [standalone Windows guide](../HIPRT.md).
 It covers the per-user launcher, offline kit, example scene and source backup.
 The following PowerShell command installs the signed upstream release.
 

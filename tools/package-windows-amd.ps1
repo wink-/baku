@@ -1,0 +1,60 @@
+#requires -Version 7.3
+# Build release assets locally. This script never publishes or signs them.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Engine,
+    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Sha256,
+    [Parameter(Mandatory)][string]$BlenderZip,
+    [Parameter(Mandatory)][string]$Out
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = Split-Path $PSScriptRoot -Parent
+$dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+$version = '0.7.5-hiprt.1'
+$name = "baku-$version-windows-x64"
+if (Test-Path -LiteralPath $dir) { throw 'Choose a new output directory.' }
+if ((Get-FileHash -LiteralPath $Engine).Hash -ne $Sha256) { throw 'Unexpected engine archive.' }
+if ((Get-FileHash -LiteralPath $BlenderZip).Hash -ne '3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8') {
+    throw 'Expected the pinned Blender 5.3.0 Windows x64 archive.'
+}
+if (git -C $root status --porcelain) { throw 'Commit the release files before packaging.' }
+$commit = git -C $root rev-parse HEAD
+$stage = Join-Path $dir 'portable'
+[IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Engine).Path, $stage)
+# The original development package carried a build note. Replace it with
+# public provenance and license notices while keeping every runtime file intact.
+$note = Join-Path $stage 'HOMESTEAD.txt'
+if (Test-Path -LiteralPath $note) { Remove-Item -LiteralPath $note }
+foreach ($file in 'bin/ba.exe','bin/ba-daemon.exe','bin/baku.dll','bin/hiprt0200564.dll',
+    'bin/OpenImageDenoise_device_hip.dll','lib/license/ufbx-write-LICENSE.txt','LICENSE') {
+    if (!(Test-Path -LiteralPath "$stage/$file" -PathType Leaf)) { throw "Missing $file" }
+}
+$kernels = "$stage/lib/5.3/scripts/addons_core/cycles/lib"
+$arches = @(Get-ChildItem -LiteralPath $kernels -Filter 'kernel_gfx*.fatbin.zst' -File | ForEach-Object {
+    $_.Name -replace '^kernel_|\.fatbin\.zst$',''
+} | Sort-Object)
+if ($arches.Count -ne 19 -or 'gfx1032' -notin $arches) { throw 'Unexpected AMD kernel set.' }
+foreach ($arch in $arches) {
+    if (!(Test-Path -LiteralPath "$kernels/kernel_rt_$arch.hipfb.zst" -PathType Leaf)) { throw "Missing RT kernel for $arch" }
+}
+$licenses = Join-Path $stage 'lib/license/blender'
+[IO.Directory]::CreateDirectory($licenses) | Out-Null
+tar.exe -xf $BlenderZip -C $licenses --strip-components 2 'blender-5.3.0-windows-x64/license'
+if (!(Test-Path -LiteralPath "$licenses/spdx/GPL-3.0-or-later.txt")) { throw 'Blender notices missing.' }
+Copy-Item -LiteralPath "$root/HIPRT.md" -Destination "$stage/README.md"
+Copy-Item -LiteralPath "$root/examples/espresso.js","$root/WINDOWS-SOURCES.md","$PSScriptRoot/test-windows-hip.ps1" -Destination $stage
+[ordered]@{
+    version = $version
+    source = "https://github.com/wink-/baku/tree/$commit"
+    base = '96647733b5438ff77f45c22152ed730d3c9187bf'
+    engine = $Sha256.ToLowerInvariant()
+    amdKernels = $arches
+} | ConvertTo-Json | Set-Content -LiteralPath "$stage/build.json"
+$portable = Join-Path $dir "$name.zip"
+$kit = Join-Path $dir "$name-kit.zip"
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, 'Fastest', $false)
+$hash = (Get-FileHash -LiteralPath $portable).Hash.ToLowerInvariant()
+& "$PSScriptRoot/pack-hiprt.ps1" -Archive $portable -Sha256 $hash -Out $kit
+@("$hash  $name.zip", (Get-Content -LiteralPath "$kit.sha256")) | Set-Content -LiteralPath "$dir/SHA256SUMS" -Encoding ascii
+Get-Content -LiteralPath "$dir/SHA256SUMS"

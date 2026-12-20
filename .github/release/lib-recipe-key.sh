@@ -11,6 +11,9 @@ export LC_ALL=C
     tools/build-blender.sh tools/build-blender.ps1 tools/build-usd-nopy.sh tools/build-usd-nopy.ps1 \
     tools/fetch-cycles-kernels.sh tools/ci-build-lib.sh tools/msvc.ps1 \
     tools/build-edit-codecs.sh crates/ba-edit/src/codec/sys.rs
+  if [ "$1" = windows-x64 ]; then
+    sha256 tools/windows-kernels.h tools/windows-kernels.json tools/windows_kernels.py tools/windows_native.py
+  fi
   # Include paths as well as bytes, with no shell splitting of patch names.
   find patches ! -type d -print0 | sort -z | while IFS= read -r -d '' patch; do
     [ -f "$patch" ] && [ ! -L "$patch" ] || die "Expected a regular patch file"

@@ -1,0 +1,54 @@
+name: Track upstream Baku
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Compare only or open a draft for a new stable release
+        type: choice
+        options: [preview, dev, propose]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radeon-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    if: github.repository == 'wink-/baku' && github.ref == 'refs/heads/codex/windows-amd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      candidate: ${{ steps.sync.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Compare on the trusted default branch and prepare a draft if needed
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'propose' }}
+        run: |
+          case "$MODE" in
+            preview) python3 -I tools/radeon_sync.py ;;
+            dev) python3 -I tools/radeon_sync.py --dev ;;
+            propose) python3 -I tools/radeon_sync.py --propose ;;
+            *) exit 1 ;;
+          esac
+
+  test:
+    needs: compare
+    if: needs.compare.outputs.candidate != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-amd.yml
+    with:
+      candidate: ${{ needs.compare.outputs.candidate }}

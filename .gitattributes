@@ -5,6 +5,9 @@ patches/*.patch text eol=lf whitespace=-blank-at-eol
 # Shell scripts run under bash on every platform: a Windows autocrlf checkout must not add CR.
 *.sh text eol=lf
 *.md text eol=lf
+# Windows build.json and Linux release verification hash the exact same lockfile.
+/Cargo.lock text eol=lf
+/tools/radeon-upstream.json text eol=lf
 
 # Package bytes are pinned in integrity.json on every host.
 extensions/** text eol=lf

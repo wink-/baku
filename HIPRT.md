@@ -49,15 +49,20 @@ For your own projects, use an absolute `--root`, a short unique session name
 and fresh output paths. Reuse the same session while editing. End it when
 finished to free GPU memory. The default runtime is `$HOME\.baku`. Keep
 `BAKU_RUNTIME_DIR` short if you override it because Windows limits socket paths.
+For the GPU probes, use a private local directory whose absolute path fits in
+55 UTF-8 bytes. This leaves room for the session and worker socket names.
 
 ## Check the GPU
 
-For both probes and a concise driver report, use `pwsh -File .\check-radeon.ps1` from the portable folder. It writes `radeon.json` in a fresh temporary folder. Review the summary before sharing it.
-
+For both probes and a concise driver report, use `pwsh -File .\check-radeon.ps1`
+from the portable folder. It writes `radeon.json` in a fresh temporary folder.
+After a successful RT probe, `architecture` identifies the GPU that ran the
+intersection kernel. Review the summary before sharing it.
 
 Set `$env:BAKU_HIPRT = '1'` before starting a fresh session to request hardware
-traversal. Cycles checks device capabilities. Use `'0'` for standard HIP or
-leave the variable unset to honor Cycles preferences. Select
+traversal. Use `'0'` for standard HIP. Only those two exact values override the
+Cycles preference. An unset variable or any other value uses the preference,
+which defaults to hardware tracing on capable devices. Select
 `engine:'CYCLES', device:'GPU'` in the render call.
 
 Both traversal modes return `HIP`. For proof, set `$env:BAKU_HIPRT_TRACE = '1'`
@@ -79,5 +84,8 @@ Get-Content "$check\rt\dispatch.log"
 If standard HIP works and the RT probe fails, set `$env:BAKU_HIPRT = '0'`
 and start a new session. If both fail, check the Radeon driver, the kernel
 files in `lib\5.3\scripts\addons_core\cycles\lib` and the runtime path length.
+Cycles HIP supports Adrenalin 24.9.1+ via `hipew`, whereas GPU OpenImageDenoise
+(`OpenImageDenoise_device_hip.dll`) requires `amdhip64_7.dll` (Adrenalin 26.x /
+ROCm 7) and falls back to CPU denoising on older drivers.
 The included kernel list in `build.json` describes packaging. Only the RX 6600 XT
 was tested directly, on driver 26.12.1.

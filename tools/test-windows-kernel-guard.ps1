@@ -1,10 +1,11 @@
 #requires -Version 7.3
-# Run on a gfx1032 host with no second usable GPU. Use a trusted local build.
+# Run on a Radeon host (default gfx1032) with no second usable GPU. Use a trusted local build.
 # Inject faults only into a new disposable copy. Keep output for inspection.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Stage,
-    [Parameter(Mandatory)][string]$OutDir
+    [Parameter(Mandatory)][string]$OutDir,
+    [ValidatePattern('^gfx[0-9a-f]+$')][string]$Arch = 'gfx1032'
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -18,8 +19,8 @@ $work = (New-Item -ItemType Directory -Path $dest).FullName
 $copy = "$work\engine"
 Copy-Item -LiteralPath $source -Destination $copy -Recurse
 $kernels = "$copy\lib\5.3\scripts\addons_core\cycles\lib"
-$standard = 'kernel_gfx1032.fatbin.zst'
-$rt = 'kernel_rt_gfx1032.hipfb.zst'
+$standard = "kernel_$Arch.fatbin.zst"
+$rt = "kernel_rt_$Arch.hipfb.zst"
 $checker = "$PSScriptRoot/windows_kernels.py"
 & python -I $checker --check $kernels
 $ba = "$copy\bin\ba.exe"
@@ -46,7 +47,7 @@ function Test-Refusal([string]$Leaf) {
             }
         }
     } finally {
-        & $ba --session $id session.shutdown | Out-Null
+        try { & $ba --session $id session.shutdown 2>$null | Out-Null } catch {}
     }
     Write-Host "Rejected $Leaf in the package and daemon. CPU render passed."
 }

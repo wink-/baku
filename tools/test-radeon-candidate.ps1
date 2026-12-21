@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Stage,
     [Parameter(Mandatory)][string]$Version,
     [switch]$Signed,
+    [ValidatePattern('^gfx[0-9a-f]+$')][string]$Arch = 'gfx1032',
     [string]$OutDir = (Join-Path ([IO.Path]::GetTempPath()) ('ba-qa-' + [guid]::NewGuid().ToString('N').Substring(0,8)))
 )
 $ErrorActionPreference = 'Stop'
@@ -42,8 +43,8 @@ try {
     }
     $control = & "$PSScriptRoot/test-windows-hip.ps1" -Ba "$bin/ba.exe" -OutDir "$work/standard"
     $rt = & "$PSScriptRoot/test-windows-hip.ps1" -Ba "$bin/ba.exe" -OutDir "$work/hardware" -RequireRT
-    if ($control.device -cne 'HIP' -or $rt.device -cne 'HIP' -or $rt.hiprt -cne 'gfx1032') {
-        throw 'The release gate requires both modes and RX 6600 XT (gfx1032) hardware dispatch.'
+    if ($control.device -cne 'HIP' -or $rt.device -cne 'HIP' -or $rt.hiprt -cne $Arch) {
+        throw "The release gate requires both modes and $Arch hardware dispatch."
     }
     [ordered]@{version=$Version; commit=$commit; architecture=$rt.hiprt; mcpTools=$tools.Count; standardMs=$control.ms; hardwareMs=$rt.ms
         dllSHA256=(Get-FileHash "$bin/baku.dll").Hash.ToLowerInvariant()

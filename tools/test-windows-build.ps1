@@ -27,6 +27,11 @@ try {
     }
     Write-Host "Verified CLI and daemon $Version ($short) with staged baku.dll"
 } finally {
-    try { & $cli --session $session session.shutdown | Out-Null }
-    finally { $env:BAKU_DAEMON_BIN = $prior }
+    try {
+        $PSNativeCommandUseErrorActionPreference = $false
+        & $cli --session $session session.shutdown 2>$null | Out-Null
+    } catch {
+    } finally {
+        $env:BAKU_DAEMON_BIN = $prior
+    }
 }

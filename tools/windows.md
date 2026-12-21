@@ -78,7 +78,7 @@ It can be smaller than the image when the queue splits the work.
 |---|---|
 | `BAKU_HIPRT=1` | Request hardware traversal on a capable HIP device. |
 | `BAKU_HIPRT=0` | Use ordinary HIP traversal for a control or fallback. |
-| `BAKU_HIPRT` unset | Respect the worker's Cycles preference. |
+| `BAKU_HIPRT` unset (or other value) | Respect the worker's Cycles preference (default on). Only exact `0` or `1` overrides it. |
 | `BAKU_HIPRT_TRACE=1` | Record the first successful closest-hit launch per RT queue in the worker log. |
 
 If the standard probe passes and RT fails, inspect `bin/hiprt0200564.dll` and
@@ -101,10 +101,13 @@ and writes `native.json` next to it. Rebuild old installs missing this file or
 when the native recipe changes. Do not copy the manifest from another build.
 
 ```powershell
-.\tools\radeon.ps1 test -Out .\dist\check -Revision 3
+.\tools\radeon.ps1 test -Out .\dist\check -Revision 4
 ```
 
 Pick an unused revision. The command tests the stage, injects damaged kernels
-into a separate copy, and verifies the extracted portable ZIP. Run `bin\ba.exe`
+into a separate copy, and verifies the extracted portable ZIP. The default
+architecture is `gfx1032`. On another RDNA 2+ GPU, pass the architecture from
+`dispatch.log` (for example, `-Arch gfx1100`). Compare it with
+`gpu.architecture` in `report.json`. Run `bin\ba.exe`
 in the extracted directory. See [the release checklist](../MAINTENANCE.md)
 for local signing and compatibility checks.

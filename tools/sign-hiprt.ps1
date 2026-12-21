@@ -4,6 +4,9 @@
 param(
     [Parameter(Mandatory)][string]$Stage,
     [string]$Version = $env:RELEASE_VERSION,
+    [ValidatePattern('^gfx[0-9a-f]+$')][string]$Arch = 'gfx1032',
+    # Only when the caller already verified this exact stage (e.g. radeon.ps1).
+    [switch]$SkipProbe,
     [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -12,7 +15,11 @@ $pin = (Get-Content -LiteralPath "$PSScriptRoot/hiprt-signer.sha256" -Raw).Trim(
 if ($pin -notmatch '^[0-9a-f]{64}$') { throw 'Missing signer fingerprint.' }
 if (!$CheckOnly) {
     if (!$Version) { throw 'Provide -Version or set RELEASE_VERSION before signing.' }
-    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $Stage -Version $Version
+    if (!$SkipProbe) {
+        $probeDir = Join-Path ([IO.Path]::GetTempPath()) ('ba-qa-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+        & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $Stage -Version $Version -Arch $Arch -OutDir $probeDir
+        Remove-Item -LiteralPath $probeDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
     $certs = @(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object {
         $_.HasPrivateKey -and $_.GetCertHashString('SHA256') -eq $pin -and
         $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date)

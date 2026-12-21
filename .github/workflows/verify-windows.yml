@@ -41,7 +41,7 @@ jobs:
           echo "109c711ac07fc2ce1e3756d6247d92bbf23e55c4aa809a4b34cca3c4f2913fc6  verifier.tar.gz" | sha256sum --check
           mkdir verifier
           tar -xzf verifier.tar.gz -C verifier --strip-components=1
-          python3 tools/verify-windows-amd.py incoming --version "${GITHUB_REF_NAME#v}" --out verified --osslsigncode ./verifier/osslsigncode
+          python3 -I -B tools/verify-windows-amd.py incoming --version "${GITHUB_REF_NAME#v}" --out verified --osslsigncode ./verifier/osslsigncode
       - name: Attest the verification result for each Windows binary
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:

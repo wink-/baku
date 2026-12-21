@@ -9,8 +9,8 @@ Follow [stable Baku releases](https://github.com/anomalyco/baku/releases) until 
 | Daily at 11:17 UTC | [Track upstream Baku](https://github.com/wink-/baku/actions/workflows/sync-radeon.yml) compares the latest stable tag and SHA with the pin. | Current releases make no changes. A clean new version gets a `codex/upstream-vX.Y.Z` branch and one draft PR. |
 | Mondays at 11:43 UTC | Preview a merge of `dev` in memory and independently inspect the official stable Windows ZIP. | The summary flags conflicts, missing AMD pairs and possible hardware test candidates. The weekly run never proposes changes. |
 | New draft | A separate read-only job calls Windows checks on the exact candidate commit. | Review the comparison and flagged renderer, build and dependency files in the PR. |
-| PRs to the protected branch, matching pushes, Tuesdays at 08:27 UTC and manual runs | [Windows AMD checks](.github/workflows/windows-amd.yml) run offline sync tests, an OSV audit, PowerShell parsing, native and kernel fixtures, patch application to pinned Blender, `cargo check` for the CLI and daemon, MCP, protocol and farm ticket tests. | Wait for **Windows security and tests**. Hosted checks do not link Blender or test the GPU. |
-| A Radeon release is published | [Verify published Radeon release](.github/workflows/verify-windows.yml) checks immutable assets, source and upstream commits, version, lockfile, native DLL provenance, kernels, signatures and timestamps. | Inspect the verification run and attestation. It records checks on locally built binaries. |
+| PRs to `main`, pushes to `main` or `codex/upstream-*`, Tuesdays at 08:27 UTC and manual runs | [Windows AMD checks](.github/workflows/windows-amd.yml) run offline sync tests, an OSV audit, PowerShell parsing, native and kernel fixtures, patch application to pinned Blender, `cargo check` for the CLI and daemon, MCP, protocol and farm ticket tests. | Wait for **Windows security and tests**. Hosted checks do not link Blender or test the GPU. |
+| A Radeon release is published | [Verify published Radeon release](.github/workflows/verify-windows.yml) checks immutable assets, source and upstream commits, version, lockfile, native DLL provenance, kernels, signatures and timestamps. | The verifier runs in isolated Python mode without writing bytecode. Inspect the verification run and attestation for the locally built binaries. |
 
 The daily check follows the latest stable release and may skip intermediate tags. Use **Run workflow** on the protected branch for an immediate check. `preview` compares stable releases without writing. `dev` previews the development branch without moving the pin. `propose` performs the scheduled check now.
 
@@ -55,15 +55,21 @@ gh pr create --repo wink-/baku --base main --head "codex/upstream-$tag" --draft 
 
 ## Test one portable ZIP
 
-Use a clean full checkout on the RX 6600 XT, Rust 1.99.1, Python 3.11+,
+Use a clean full checkout on a host with one usable Radeon GPU, Rust 1.99.1, Python 3.11+,
 PowerShell 7.3+ and the toolchain in [tools/windows.md](tools/windows.md).
 Set `BAKU_LIB_DIR` to the native install produced by `tools/build-blender.ps1`.
 Use a short fresh output path and an unused revision. For example, with
 the pinned `blender.tar.zst` in `$archive`, run
 
 ```powershell
-.\tools\radeon.ps1 test -Revision 3 -Out .\dist\check -BlenderArchive $archive
+.\tools\radeon.ps1 test -Revision 4 -Out .\dist\check -BlenderArchive $archive
 ```
+
+The default target is the RX 6600 XT (`gfx1032`). For another RDNA 2+ card,
+use the `architecture` reported by [the hardware probe](HIPRT.md#check-the-gpu)
+and pass the same value to `test` and `release`, for example `-Arch gfx1100`.
+This sets the expected dispatch and the kernel pair for fault testing.
+It does not select a GPU or change which kernels ship in the ZIP.
 
 `-Offline` uses cached crates and skips OSV during local tests. Passing
 `-BlenderArchive` checks the source digest and applies all three patches
@@ -74,8 +80,11 @@ packaging. Never relabel old libraries.
 Inspect `report.json`, `zip-gpu/candidate.json`, both rendered images and
 `zip-gpu/hardware/dispatch.log`. Both the stage and extracted ZIP must pass
 CLI and daemon identity, MCP discovery, save and reopen, standard HIP with
-no RT dispatch and a real closest-hit launch on gfx1032. A disposable copy
-tests missing or corrupt kernels and CPU rendering. The short renders test
+no RT dispatch and a real closest-hit launch on the expected architecture.
+In a disposable copy, the test corrupts the RT kernel and then restores it
+before removing the standard kernel. Each fault must block the affected GPU
+render and leave CPU rendering available. Standard HIP must also work with
+the damaged RT kernel. The short renders test
 functionality. Compare longer espresso runs on the same driver and settings
 with warm caches and reversed order before making performance claims.
 
@@ -86,13 +95,19 @@ native build before using the project key. With osslsigncode 2.16 on PATH
 and trusted timestamp roots in `$caBundle`, use a new directory.
 
 ```powershell
-.\tools\radeon.ps1 release -Revision 3 -Out .\dist\signed -BlenderArchive $archive -Tsa $caBundle
+.\tools\radeon.ps1 release -Revision 4 -Out .\dist\signed -BlenderArchive $archive -Tsa $caBundle
 ```
 
 The release command repeats the tests, requires OSV and patch checks, signs
 six project binaries locally and verifies their signatures, timestamps and
 native identity. It also tests the extracted signed ZIP. No local command
 tags, pushes, uploads or publishes.
+
+When invoked directly, `sign-hiprt.ps1` runs its own GPU probe and accepts
+`-Arch`. Reserve `-SkipProbe` for a caller that has already tested the exact
+unchanged stage. The release command uses it after the stage passes and
+keeps the results in `gpu/candidate.json`. The extracted signed ZIP still
+gets an independent probe in `zip-gpu`.
 
 1. Inspect the notices, source links, `native.json` and `build.json`. Check a fresh extraction on a clean machine. Run `check-radeon.ps1`.
 2. For a separately approved release, tag the exact tested commit and prepare a draft containing only the ZIP and `SHA256SUMS` from `assets`. Include hardware evidence, limitations, commit IDs and the [self-signed publisher warning](SECURITY.md). Compare both asset sizes and hashes and confirm immutability.

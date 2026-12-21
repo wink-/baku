@@ -19,13 +19,23 @@ community fork of [anomalyco/baku](https://github.com/anomalyco/baku).
  · [How we track upstream and release updates](MAINTENANCE.md)
 
 Read the [security notes](SECURITY.md) and verify the download. For a first
-render, extract the **Windows x64 portable ZIP** to a new private folder and open PowerShell there.
+render, extract the **Windows x64 portable ZIP** to a new private folder and open
+PowerShell 7 there. Each run creates a new `espresso-*` folder under `$HOME`
+and prints the paths to the scene and image.
 
 ```powershell
 $env:BAKU_HIPRT = '1'
 .\bin\ba.exe --version
-.\bin\ba.exe --session espresso script .\espresso.js --root "$PWD" --timeout_ms 600000
-.\bin\ba.exe --session espresso session.shutdown
+$id = 'espresso-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+$work = (New-Item -ItemType Directory -Path (Join-Path $HOME $id)).FullName
+Copy-Item -LiteralPath .\espresso.js -Destination $work
+try {
+    .\bin\ba.exe --session $id script "$work\espresso.js" --root $work --timeout_ms 600000
+    if ($LASTEXITCODE) { throw 'Baku failed to build the scene.' }
+    Get-Item "$work\espresso.blend","$work\espresso.png"
+} finally {
+    .\bin\ba.exe --session $id session.shutdown | Out-Null
+}
 ```
 
 ![Two glazed espresso cups rendered with Cycles HIP RT on a Radeon RX 6600 XT](assets/espresso-hiprt.png)

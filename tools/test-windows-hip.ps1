@@ -35,7 +35,7 @@ $runtime = @($priorRuntime, (Join-Path $work 'run'), (Join-Path ([IO.Path]::GetT
     (Join-Path $env:LOCALAPPDATA 'ba-hip')) | Where-Object {
         $_ -and [IO.Path]::IsPathFullyQualified($_) -and [Text.Encoding]::UTF8.GetByteCount($_) -le 55
     } | Select-Object -First 1
-if (!$runtime) { throw 'Set BAKU_RUNTIME_DIR to a short local folder for Windows GPU sockets.' }
+if (!$runtime) { throw 'Set BAKU_RUNTIME_DIR to a short private local folder (<= 55 UTF-8 bytes, e.g. C:\baku-rt) for Windows GPU sockets.' }
 try {
     $env:BAKU_RUNTIME_DIR = $runtime
     $env:BAKU_CONFIG = Join-Path $work 'config.json'
@@ -60,8 +60,11 @@ try {
     $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$work/result.json"
     $result
 } finally {
-    try { & $baPath --session $id session.shutdown | Out-Null }
-    finally {
+    try {
+        $PSNativeCommandUseErrorActionPreference = $false
+        & $baPath --session $id session.shutdown 2>$null | Out-Null
+    } catch {
+    } finally {
         $env:BAKU_RUNTIME_DIR = $priorRuntime
         $env:BAKU_CONFIG = $priorConfig
         $env:BAKU_HIPRT = $priorRT

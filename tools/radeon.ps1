@@ -10,7 +10,8 @@ param(
     [string]$BlenderArchive,
     [switch]$Offline,
     [string]$Tsa,
-    [string]$Osslsigncode = 'osslsigncode'
+    [string]$Osslsigncode = 'osslsigncode',
+    [ValidatePattern('^gfx[0-9a-f]+$')][string]$Arch = 'gfx1032'
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -63,10 +64,10 @@ try {
         python -B "$PSScriptRoot/test_$suite.py"
     }
     & "$PSScriptRoot/release-build.ps1" -Out $dir -Version $version -LibDir $LibDir -StageOnly
-    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $stage -Version $version -OutDir "$dir/gpu"
-    & "$PSScriptRoot/test-windows-kernel-guard.ps1" -Stage $stage -OutDir "$dir/negative"
+    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $stage -Version $version -Arch $Arch -OutDir "$dir/gpu"
+    & "$PSScriptRoot/test-windows-kernel-guard.ps1" -Stage $stage -Arch $Arch -OutDir "$dir/negative"
     if ($sign) {
-        & "$PSScriptRoot/sign-hiprt.ps1" -Stage $stage -Version $version
+        & "$PSScriptRoot/sign-hiprt.ps1" -Stage $stage -Version $version -SkipProbe
         & "$PSScriptRoot/sign-hiprt.ps1" -Stage $stage -CheckOnly
     }
     & "$PSScriptRoot/release-build.ps1" -Out $dir -Version $version -Pack -Signed:$sign
@@ -84,7 +85,7 @@ try {
     # Exercise the actual local ZIP in a new prefix, with no dependence on the staging tree.
     $unpacked = (New-Item -ItemType Directory -Path "$dir\unpacked").FullName
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
-    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $unpacked -Version $version -Signed:$sign -OutDir "$dir/zip-gpu"
+    & "$PSScriptRoot/test-radeon-candidate.ps1" -Stage $unpacked -Version $version -Arch $Arch -Signed:$sign -OutDir "$dir/zip-gpu"
     [ordered]@{zip="$name.zip"; sha256=$digest; bytes=(Get-Item -LiteralPath $zip).Length
         signed=$sign; audit=!$Offline; patches=[bool]$BlenderArchive; kernelRefusal=$true
         gpu=(Get-Content "$dir/zip-gpu/candidate.json" -Raw | ConvertFrom-Json)} |

@@ -1,7 +1,7 @@
 name: Windows AMD checks
 on:
   push:
-    branches: [main, codex/windows-release-hardening, codex/radeon-maintenance, codex/radeon-release, 'codex/upstream-*']
+    branches: [main, 'codex/upstream-*']
   pull_request:
     branches: [main]
   schedule:
